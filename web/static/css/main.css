@@ -350,7 +350,7 @@ textarea.input {
 }
 
 
-.btn>.icon:first-child {
+.btn>.icon:first-child:not(:only-child) {
     margin-left: calc(var(--size) * -0.1);
 }
 
