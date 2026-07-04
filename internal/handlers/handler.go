@@ -468,7 +468,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	returnPath := r.FormValue("return")
+	next := r.FormValue("next")
 
 	cookie, err := r.Cookie(middleware.SessionCookieName)
 	if err == nil {
@@ -484,15 +484,15 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 	})
 
-	if returnPath == "" {
-		returnPath = "/"
+	if next == "" {
+		next = "/"
 	}
 
-	if !isInternalURL(returnPath) {
-		returnPath = "/"
+	if !isInternalURL(next) {
+		next = "/"
 	}
 
-	http.Redirect(w, r, returnPath, http.StatusSeeOther)
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func (h *Handler) ViewSettings(w http.ResponseWriter, r *http.Request) {

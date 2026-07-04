@@ -15,6 +15,7 @@
             Inställningar
         </a>
         <form action="/logout" method="POST">
+            <input type="hidden" name="next" value="{{.G.Path}}">
             <button type="submit" role="menuitem">
                 {{icon "outline" "logout"}}
                 Logga ut
