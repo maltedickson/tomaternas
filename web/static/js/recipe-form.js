@@ -56,7 +56,6 @@ function updateDietaryTagsBasedOnVeganState() {
         checkboxMilkFree.disabled = false;
     }
 }
-updateDietaryTagsBasedOnVeganState();
 checkboxVegan.addEventListener("input", updateDietaryTagsBasedOnVeganState);
 
 setupFormSubmitHandler();
