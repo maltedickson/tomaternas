@@ -3,10 +3,10 @@ package middleware
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/url"
 	"github.com/maltedickson/tomaternas/internal/models"
 	"github.com/maltedickson/tomaternas/internal/services"
+	"net/http"
+	"net/url"
 )
 
 const SessionCookieName = "session_token"
@@ -39,7 +39,7 @@ func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		isAuth, ok := r.Context().Value(IsAuthContextKey).(bool)
 		if !ok || !isAuth {
-			http.Redirect(w, r, "/login?return="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
+			http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -21,8 +21,8 @@
         </div>
         {{end}}
 
-        {{if .L.ReturnPath}}
-        <input type="hidden" name="return" value="{{.L.ReturnPath}}">
+        {{if .L.Next}}
+        <input type="hidden" name="next" value="{{.L.Next}}">
         {{end}}
 
         <label for="username" class="label">Användarnamn</label>

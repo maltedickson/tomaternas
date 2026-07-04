@@ -407,11 +407,11 @@ func (h *Handler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) ViewLogin(w http.ResponseWriter, r *http.Request) {
 	if middleware.IsAuthenticated(r) {
-		returnURL := r.URL.Query().Get("return")
-		if returnURL == "" || !isInternalURL(returnURL) {
-			returnURL = "/"
+		next := r.URL.Query().Get("next")
+		if next == "" || !isInternalURL(next) {
+			next = "/"
 		}
-		http.Redirect(w, r, returnURL, http.StatusSeeOther)
+		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
 	errMsg := ""
@@ -419,10 +419,10 @@ func (h *Handler) ViewLogin(w http.ResponseWriter, r *http.Request) {
 	case "invalid_credentials":
 		errMsg = "Fel användarnamn eller lösenord."
 	}
-	returnPath := r.URL.Query().Get("return")
+	next := r.URL.Query().Get("next")
 	data := map[string]any{
-		"Error":      errMsg,
-		"ReturnPath": returnPath,
+		"Error": errMsg,
+		"Next":  next,
 	}
 	h.renderer.Render(w, r, "login", data)
 }
@@ -430,7 +430,7 @@ func (h *Handler) ViewLogin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	username := r.FormValue("username")
 	password := r.FormValue("password")
-	returnURL, err := url.QueryUnescape(r.FormValue("return"))
+	next, err := url.QueryUnescape(r.FormValue("next"))
 	if err != nil {
 		h.renderErrBadRequest(w, r)
 		return
@@ -439,8 +439,8 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	session, err := h.authService.Login(r.Context(), username, password)
 	if err != nil {
 		redirectURL := "/login?error=invalid_credentials"
-		if returnURL != "" {
-			redirectURL += "&return=" + url.QueryEscape(returnURL)
+		if next != "" {
+			redirectURL += "&next=" + url.QueryEscape(next)
 		}
 		http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 		return
@@ -456,15 +456,15 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 	})
 
-	if returnURL == "" {
-		returnURL = "/"
+	if next == "" {
+		next = "/"
 	}
 
-	if !isInternalURL(returnURL) {
-		returnURL = "/"
+	if !isInternalURL(next) {
+		next = "/"
 	}
 
-	http.Redirect(w, r, returnURL, http.StatusSeeOther)
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
