@@ -195,6 +195,7 @@ func (h *Handler) ViewRecipe(w http.ResponseWriter, r *http.Request) {
 		"AvgRating":                    avgRating,
 		"UserReviewItem":               userReviewItem,
 		"ReviewItems":                  otherReviewItems,
+		"NoReviewsYet":                 !isLoggedIn && len(reviewItems) == 0,
 	}
 	h.renderer.Render(w, r, "recipe", data)
 }

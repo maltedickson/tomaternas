@@ -150,6 +150,17 @@
     <div>
         <h2 id="reviews" class="reviews-heading">Omdömen</h2>
 
+        {{if .L.NoReviewsYet}}
+
+        <p>
+            Receptet har inga omdömen än.
+        </p>
+
+        <p><a href="/login?return={{.G.Path}}%23reviews" class="link">Logga in</a> för att ge ett
+            omdöme!</p>
+
+        {{else}}
+
         {{if .G.User}}
         {{if .L.UserReviewItem}}
         <dialog id="dialog-edit-review" class="modal">
@@ -217,6 +228,8 @@
             </div>
             {{end}}
         </div>
+
+        {{end}}
     </div>
 </div>
 
