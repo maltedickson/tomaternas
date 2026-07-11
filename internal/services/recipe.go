@@ -118,6 +118,26 @@ func (s *RecipeService) UpdateRecipe(ctx context.Context, user models.User, reci
 	return nil
 }
 
+// UpdateOwner changes who owns a recipe. Only the owner or an admin may update a
+// recipe.
+// Can return ErrNotFound and ErrForbidden.
+func (s *RecipeService) UpdateOwner(ctx context.Context, user models.User, recipeID int, newOwnerID int) error {
+	existingRecipe, err := s.db.GetRecipeByID(ctx, recipeID)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			return err
+		}
+		return fmt.Errorf("getting recipe with id %d from database: %w", recipeID, err)
+	}
+	if !CanManageRecipe(user, *existingRecipe) {
+		return apperrors.ErrForbidden
+	}
+	if err = s.db.UpdateOwner(ctx, recipeID, newOwnerID); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	return nil
+}
+
 // GetRecipeByID returns the recipe with the specified ID. If no such recipe exists, GetRecipeByID returns [ErrNotFound]. If some error occurs, GetRecipeByID returns an error.
 func (s *RecipeService) GetRecipeByID(ctx context.Context, id int) (*models.Recipe, error) {
 	recipe, err := s.db.GetRecipeByID(ctx, id)

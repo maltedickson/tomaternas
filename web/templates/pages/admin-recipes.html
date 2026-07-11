@@ -1,0 +1,64 @@
+{{template "base" .}}
+
+{{define "head"}}
+<title>Admin - Hantera recept</title>
+{{end}}
+
+{{define "content"}}
+
+<div class="wrapper">
+
+    <h1>Alla recept</h1>
+
+    <div class="table-container mt-4">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Titel</th>
+                    <th>Ägare</th>
+                    <th>Ändrad</th>
+                    <th>Skapad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .L.Recipes}}
+                {{$recipe := .}}
+                <tr>
+                    <td>{{.ID}}</td>
+                    <td><a href="/recipes/{{.ID}}" class="link">{{.Title}}</a></td>
+                    <td><button type="button" command="show-modal" commandfor="modal-change-owner-{{.ID}}">{{(index
+                            $.L.Users
+                            .OwnerID).DisplayName}}</button></td>
+                    <td>{{formatDateTime .UpdatedAt}}</td>
+                    <td>{{formatDateTime .CreatedAt}}</td>
+                </tr>
+                <dialog id="modal-change-owner-{{.ID}}" class="modal">
+                    <form method="POST" action="/admin/recipes/{{.ID}}/owner">
+                        <h3>Byt ägare</h3>
+                        <p>Receptet <a href="/recipes/{{.ID}}" class="link">{{.Title}}</a> ägs just nu av {{(index
+                            $.L.Users .OwnerID).DisplayName}}.</p>
+                        <label for="select-owner-{{.ID}}" class="label">Ny ägare</label>
+                        <select name="owner" id="select-owner-{{.ID}}" autocomplete="off" class="select">
+                            {{range $.L.Users}}
+                            <option value="{{.ID}}" {{if eq .ID $recipe.OwnerID}}selected{{end}}>
+                                {{.DisplayName}}
+                            </option>
+                            {{end}}
+                        </select>
+                        <div class="form-buttons">
+                            <button type="button" command="close" commandfor="modal-change-owner-{{.ID}}"
+                                class="btn btn--secondary">Avbryt</button>
+                            <button type="submit" class="btn btn--primary">Spara</button>
+                        </div>
+                    </form>
+                </dialog>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+
+
+</div>
+
+{{end}}

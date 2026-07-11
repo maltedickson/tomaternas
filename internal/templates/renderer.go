@@ -102,6 +102,9 @@ func (r *Renderer) funcMap() template.FuncMap {
 		"formatDate": func(t any) string {
 			return fmt.Sprintf("%v", t)
 		},
+		"formatDateTime": func(t time.Time) string {
+			return t.Format("2006-01-02 15:04:05")
+		},
 		"proseDate": func(t time.Time) string {
 			swedishMonths := map[time.Month]string{
 				time.January:   "jan",

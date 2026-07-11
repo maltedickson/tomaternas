@@ -108,6 +108,24 @@ func (db *DB) UpdateRecipe(ctx context.Context, recipe *models.Recipe) error {
 	return nil
 }
 
+func (db *DB) UpdateOwner(ctx context.Context, recipeID int, newOwnerID int) error {
+	query := `
+		UPDATE recipes
+		SET owner_id = ?
+		WHERE id = ?
+	`
+	_, err := db.ExecContext(
+		ctx,
+		query,
+		newOwnerID,
+		recipeID,
+	)
+	if err != nil {
+		return fmt.Errorf("updating owner for recipe %d: %w", recipeID, err)
+	}
+	return nil
+}
+
 // GetRecipeByID fetches the recipe with the specified ID from the database.
 // If no such recipe exists, GetRecipeByID returns apperrors.ErrNotFound.
 func (db *DB) GetRecipeByID(ctx context.Context, id int) (*models.Recipe, error) {

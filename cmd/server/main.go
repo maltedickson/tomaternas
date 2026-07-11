@@ -84,6 +84,8 @@ func main() {
 	adminMux.HandleFunc("POST /admin/users/{id}/display-name", handler.UpdateDisplayName)
 	adminMux.HandleFunc("POST /admin/users/{id}/password", handler.UpdatePassword)
 	adminMux.HandleFunc("POST /admin/users/{id}/role", handler.UpdateRole)
+	adminMux.HandleFunc("GET /admin/recipes", handler.ViewAdminManageRecipes)
+	adminMux.HandleFunc("POST /admin/recipes/{id}/owner", handler.UpdateRecipeOwner)
 
 	mux.Handle("/admin/", middleware.RequireAdmin(adminMux))
 

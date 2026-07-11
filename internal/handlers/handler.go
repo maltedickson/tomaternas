@@ -717,6 +717,48 @@ func (h *Handler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/admin/users/%d/edit", id), http.StatusSeeOther)
 }
 
+func (h *Handler) ViewAdminManageRecipes(w http.ResponseWriter, r *http.Request) {
+	recipes, err := h.recipeService.GetAllRecipeOverviews(r.Context())
+	if err != nil {
+		h.renderErrInternal(w, r, err)
+	}
+	users, err := h.userService.GetAllUsers(r.Context())
+	if err != nil {
+		h.renderErrInternal(w, r, err)
+	}
+	userMap := make(map[int]models.User)
+	for _, u := range users {
+		userMap[u.ID] = *u
+	}
+	h.renderer.Render(w, r, "admin-recipes", map[string]any{
+		"Recipes": recipes,
+		"Users":   userMap,
+	})
+}
+
+func (h *Handler) UpdateRecipeOwner(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		h.renderErrPageNotFound(w, r)
+		return
+	}
+	user := middleware.MustGetUser(r)
+	newOwnerID, err := strconv.Atoi(r.FormValue("owner"))
+	if err != nil {
+		h.renderErrBadRequest(w, r)
+	}
+	if err = h.recipeService.UpdateOwner(r.Context(), *user, id, newOwnerID); err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			h.renderErrPageNotFound(w, r)
+			return
+		}
+		h.renderErrInternal(w, r, fmt.Errorf("updating recipe owner: %w", err))
+		return
+	}
+	http.Redirect(w, r, "/admin/recipes", http.StatusSeeOther)
+}
+
 func (h *Handler) renderErrMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 	h.renderer.RenderErr(w, r, http.StatusMethodNotAllowed, "Metoden är inte tillåten.")
 }
