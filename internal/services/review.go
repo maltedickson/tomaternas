@@ -55,7 +55,7 @@ func (s *ReviewService) CreateReview(ctx context.Context, rating int, comment st
 		return 0, apperrors.ErrConflict
 	}
 
-	comment = normalizeComment(comment)
+	comment = normalizeReviewComment(comment)
 
 	if err := validateReviewInput(rating, comment); err != nil {
 		return 0, err
@@ -82,7 +82,7 @@ func (s *ReviewService) UpdateReview(ctx context.Context, recipeID int, userID i
 		}
 		return fmt.Errorf("getting existing review: %w", err)
 	}
-	comment = normalizeComment(comment)
+	comment = normalizeReviewComment(comment)
 	if err := validateReviewInput(rating, comment); err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (s *ReviewService) DeleteReview(ctx context.Context, recipeID int, userID i
 	return nil
 }
 
-func normalizeComment(comment string) string {
+func normalizeReviewComment(comment string) string {
 	return strings.TrimSpace(comment)
 }
 

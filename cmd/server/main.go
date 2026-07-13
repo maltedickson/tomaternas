@@ -48,8 +48,9 @@ func main() {
 	userService := services.NewUserService(db)
 	recipeService := services.NewRecipeService(db)
 	reviewService := services.NewReviewService(db)
+	commentService := services.NewCommentService(db)
 
-	handler := handlers.NewHandler(authService, userService, recipeService, reviewService, renderer)
+	handler := handlers.NewHandler(authService, userService, recipeService, reviewService, commentService, renderer)
 
 	mux.HandleFunc("GET /{$}", handler.ViewHome)
 	mux.HandleFunc("GET /recipes", handler.ViewRecipes)
@@ -64,6 +65,10 @@ func main() {
 	mux.HandleFunc("POST /recipes/{id}/reviews", middleware.RequireAuth(handler.CreateReview))
 	mux.HandleFunc("POST /recipes/{id}/reviews/edit", middleware.RequireAuth(handler.UpdateReview))
 	mux.HandleFunc("POST /recipes/{id}/reviews/delete", middleware.RequireAuth(handler.DeleteReview))
+
+	mux.HandleFunc("POST /recipes/{id}/comments", middleware.RequireAuth(handler.CreateComment))
+	mux.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/edit", middleware.RequireAuth(handler.UpdateRecipeComment))
+	mux.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/delete", middleware.RequireAuth(handler.DeleteRecipeComment))
 
 	mux.HandleFunc("GET /login", handler.ViewLogin)
 	mux.HandleFunc("POST /login", handler.Login)

@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -122,6 +123,33 @@ func (r *Renderer) funcMap() template.FuncMap {
 			}
 
 			return fmt.Sprintf("%d %s %d", t.Day(), swedishMonths[t.Month()], t.Year())
+		},
+		"parseMarkup": func(markup string) template.HTML {
+			if markup == "" {
+				return ""
+			}
+
+			markup = strings.ReplaceAll(markup, "\r\n", "\n")
+			markup = strings.ReplaceAll(markup, "\r", "\n")
+
+			paragraphs := regexp.MustCompile("\n\n+").Split(markup, -1)
+
+			var result strings.Builder
+			for _, p := range paragraphs {
+				if p == "" {
+					continue
+				}
+				result.WriteString("<p>")
+				lines := strings.Split(p, "\n")
+				for j, line := range lines {
+					if j > 0 {
+						result.WriteString("<br>")
+					}
+					result.WriteString(template.HTMLEscapeString(line))
+				}
+				result.WriteString("</p>")
+			}
+			return template.HTML(result.String())
 		},
 	}
 }

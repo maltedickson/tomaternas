@@ -167,7 +167,7 @@
             {{template "reviewForm" .}}
         </dialog>
         {{else}}
-        <div class="create-review-form-container">
+        <div class="form-container create-review-form-container">
             {{template "reviewForm" .}}
         </div>
         {{end}}
@@ -229,6 +229,96 @@
             {{end}}
         </div>
 
+        {{end}}
+    </div>
+
+    <div class="comment-section">
+        <h2 id="comments">Kommentarer</h2>
+
+        {{if .L.Comments}}
+        <div class="comments">
+            {{range .L.Comments}}
+            <div id="comment-{{.ID}}" class="comment {{if and $.G.User (eq .UserID $.G.User.ID)}}comment--yours{{end}}">
+                {{if and $.G.User (eq .UserID $.G.User.ID)}}
+                <div class="comment__kebab-menu dropdown">
+                    <button popovertarget="comment-{{.ID}}-kebab-menu"
+                        class="dropdown__toggle btn btn--subtle btn--sq">{{icon
+                        "outline"
+                        "dots-vertical"}}</button>
+                    <div popover id="comment-{{.ID}}-kebab-menu" class="dropdown__menu">
+                        <button onclick="setCommentEditState({{.ID}}, true)" popovertarget="comment-{{.ID}}-kebab-menu"
+                            popovertargetaction="hide" class="dropdown__item">
+                            {{icon "outline" "edit"}}
+                            Ändra
+                        </button>
+                        <button command="show-modal" commandfor="modal-delete-comment-{{.ID}}" class="dropdown__item">
+                            {{icon "outline" "trash"}}
+                            Ta bort
+                        </button>
+                    </div>
+                </div>
+                <dialog id="modal-delete-comment-{{.ID}}" class="modal">
+                    <form method="POST" action="/recipes/{{$.L.Recipe.ID}}/comments/{{.ID}}/delete">
+                        <h3>Radera kommentar</h3>
+                        <blockquote>
+                            {{parseMarkup .Comment}}
+                        </blockquote>
+                        <p>
+                            Är du säker på att du vill radera kommentaren permanent för alla användare?
+                        </p>
+                        <div class="form-buttons">
+                            <button type="button" command="close" commandfor="modal-delete-comment-{{.ID}}"
+                                class="btn btn--secondary">Avbryt</button>
+                            <button type="submit" class="btn btn--primary">Ja, radera</button>
+                        </div>
+                    </form>
+                </dialog>
+                {{end}}
+                <div class="comment__meta">
+                    <div class="comment__name ">{{.UserDisplayName}}</div>
+                    <div class="comment__date">{{proseDate .UpdatedAt}}</div>
+                </div>
+                <div class="comment__content">
+                    {{parseMarkup .Comment}}
+                </div>
+                <form method="POST" action="/recipes/{{$.L.Recipe.ID}}/comments/{{.ID}}/edit" class="comment__edit-form"
+                    data-edit-form>
+                    <textarea name="comment" rows="1" class="input">{{.Comment}}</textarea>
+                    <div class="form-buttons">
+                        <button type="button" onclick="setCommentEditState({{.ID}}, false)"
+                            class="btn btn--secondary">Avbryt</button>
+                        <button type="submit" class="btn btn--primary">Spara</button>
+                    </div>
+                </form>
+            </div>
+            {{end}}
+        </div>
+        {{else}}
+        <p>Receptet har inga kommentarer än.</p>
+        {{end}}
+
+        {{if .G.User}}
+        <div class="form-container">
+            <form method="POST" action="/recipes/{{.L.Recipe.ID}}/comments" id="comment-form">
+                <h3>Skriv en kommentar</h3>
+                <p>
+                    Du kommenterar på receptet <strong>{{.L.Recipe.Title}}</strong>.
+                    Ditt visningsnamn (<strong>{{.G.User.DisplayName}}</strong>) kommer att synas i den publicerade
+                    kommentaren.
+                </p>
+                <textarea name="comment" id="input-new-comment" rows="5"
+                    placeholder="Dela med dig av tips, ställ en fråga eller berätta något annat kopplat till receptet."
+                    required class="input"></textarea>
+                <div class="form-buttons">
+                    <button type="submit" class="btn btn--primary">Publicera kommentar</button>
+                </div>
+            </form>
+        </div>
+        {{else}}
+        <p>
+            <a href="/login?next={{.G.Path}}%23comment-form" class="link">Logga in</a>
+            för att skriva en kommentar!
+        </p>
         {{end}}
     </div>
 </div>

@@ -82,6 +82,23 @@ var migrations = []migration{
 				END`,
 		},
 	},
+	{
+		version:     4,
+		description: "add comments",
+		statements: []string{
+			`CREATE TABLE IF NOT EXISTS comments (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				recipe_id INTEGER NOT NULL,
+				owner_id INTEGER NOT NULL,
+				comment TEXT NOT NULL,
+				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+				FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+			)`,
+			`CREATE INDEX IF NOT EXISTS idx_comments_recipe_id ON comments(recipe_id)`,
+		},
+	},
 }
 
 func (db *DB) RunMigrations() error {

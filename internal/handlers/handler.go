@@ -23,11 +23,12 @@ import (
 var errBadRequest = errors.New("bad request")
 
 type Handler struct {
-	userService   *services.UserService
-	authService   *services.AuthService
-	recipeService *services.RecipeService
-	reviewService *services.ReviewService
-	renderer      *templates.Renderer
+	userService    *services.UserService
+	authService    *services.AuthService
+	recipeService  *services.RecipeService
+	reviewService  *services.ReviewService
+	commentService *services.CommentService
+	renderer       *templates.Renderer
 }
 
 func NewHandler(
@@ -35,14 +36,16 @@ func NewHandler(
 	userService *services.UserService,
 	recipeService *services.RecipeService,
 	reviewService *services.ReviewService,
+	commentService *services.CommentService,
 	renderer *templates.Renderer,
 ) *Handler {
 	return &Handler{
-		userService:   userService,
-		authService:   authService,
-		recipeService: recipeService,
-		reviewService: reviewService,
-		renderer:      renderer,
+		userService:    userService,
+		authService:    authService,
+		recipeService:  recipeService,
+		reviewService:  reviewService,
+		commentService: commentService,
+		renderer:       renderer,
 	}
 }
 
@@ -180,6 +183,12 @@ func (h *Handler) ViewRecipe(w http.ResponseWriter, r *http.Request) {
 		avgRating /= float64(len(reviewItems))
 	}
 
+	comments, err := h.commentService.GetRecipeCommentItems(r.Context(), id)
+	if err != nil {
+		h.renderErrInternal(w, r, fmt.Errorf("getting comments: %w", err))
+		return
+	}
+
 	data := map[string]any{
 		"Recipe":                       recipe,
 		"RecipeTags":                   tags,
@@ -196,6 +205,7 @@ func (h *Handler) ViewRecipe(w http.ResponseWriter, r *http.Request) {
 		"UserReviewItem":               userReviewItem,
 		"ReviewItems":                  otherReviewItems,
 		"NoReviewsYet":                 !isLoggedIn && len(reviewItems) == 0,
+		"Comments":                     comments,
 	}
 	h.renderer.Render(w, r, "recipe", data)
 }
@@ -403,6 +413,110 @@ func (h *Handler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, fmt.Sprintf("/recipes/%d#reviews", recipeID), http.StatusSeeOther)
+}
+
+func (h *Handler) CreateComment(w http.ResponseWriter, r *http.Request) {
+	user := middleware.MustGetUser(r)
+	recipeID, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		h.renderErrPageNotFound(w, r)
+		return
+	}
+	comment := r.FormValue("comment")
+
+	commentID, err := h.commentService.CreateComment(
+		r.Context(),
+		comment,
+		recipeID,
+		user.ID,
+	)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			h.renderErrPageNotFound(w, r)
+			return
+		}
+		var vErr services.CommentValidationError
+		if errors.As(err, &vErr) {
+			h.renderErrBadRequest(w, r)
+			return
+		}
+		h.renderErrInternal(w, r, err)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/recipes/%d#comment-%d", recipeID, commentID), http.StatusSeeOther)
+}
+
+func (h *Handler) UpdateRecipeComment(w http.ResponseWriter, r *http.Request) {
+	user := middleware.MustGetUser(r)
+
+	recipeID, err := strconv.Atoi(r.PathValue("recipeID"))
+	if err != nil {
+		h.renderErrBadRequest(w, r)
+		return
+	}
+	commentID, err := strconv.Atoi(r.PathValue("commentID"))
+	if err != nil {
+		h.renderErrBadRequest(w, r)
+		return
+	}
+
+	comment := r.FormValue("comment")
+
+	if err := h.commentService.UpdateComment(
+		r.Context(),
+		*user,
+		commentID,
+		comment,
+	); err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			h.renderErrPageNotFound(w, r)
+			return
+		}
+		if errors.Is(err, apperrors.ErrForbidden) {
+			h.renderErrForbidden(w, r)
+			return
+		}
+		var vErr services.CommentValidationError
+		if errors.As(err, &vErr) {
+			h.renderErrBadRequest(w, r)
+			return
+		}
+		h.renderErrInternal(w, r, err)
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/recipes/%d#comment-%d", recipeID, commentID), http.StatusSeeOther)
+}
+
+func (h *Handler) DeleteRecipeComment(w http.ResponseWriter, r *http.Request) {
+	user := middleware.MustGetUser(r)
+	recipeID, err := strconv.Atoi(r.PathValue("recipeID"))
+	if err != nil {
+		h.renderErrBadRequest(w, r)
+		return
+	}
+	commentID, err := strconv.Atoi(r.PathValue("commentID"))
+	if err != nil {
+		h.renderErrBadRequest(w, r)
+		return
+	}
+	if err := h.commentService.DeleteComment(
+		r.Context(),
+		*user,
+		commentID,
+	); err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			h.renderErrPageNotFound(w, r)
+			return
+		}
+		if errors.Is(err, apperrors.ErrForbidden) {
+			h.renderErrForbidden(w, r)
+			return
+		}
+		h.renderErrInternal(w, r, err)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/recipes/%d#comments", recipeID), http.StatusSeeOther)
 }
 
 func (h *Handler) ViewLogin(w http.ResponseWriter, r *http.Request) {

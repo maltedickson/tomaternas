@@ -44,6 +44,8 @@
     --font-sans: Raleway, sans-serif;
     --font-mono: monospace;
 
+    --weight-bold: 700;
+
     --text-xs: 0.8rem;
     --text-sm: 0.875rem;
     --text-base: 1rem;
@@ -154,14 +156,27 @@ h3 {
 }
 
 *+p,
-p+* {
+p+*,
+*+blockquote,
+blockquote+* {
     margin-top: var(--space-4);
 }
+
+blockquote {
+    border-left: 4px solid var(--clr-primary);
+    font-style: italic;
+    padding-left: var(--space-3);
+    padding-block: var(--space-2);
+}
+
 
 em {
     font-style: italic;
 }
 
+strong {
+    font-weight: var(--weight-bold);
+}
 
 .input {
     display: block;
@@ -279,6 +294,13 @@ textarea.input {
     text-decoration: none;
     font-family: var(--font-serif);
     font-style: italic;
+}
+
+.form-container {
+    background-color: var(--clr-bg-surface);
+    padding: var(--space-4);
+    border-radius: var(--radius);
+    border: 1px solid var(--clr-line);
 }
 
 .form-error {
@@ -491,6 +513,55 @@ textarea.input {
     margin: auto;
 }
 
+.dropdown {
+    anchor-scope: all;
+}
+
+.dropdown__toggle {
+    anchor-name: --dropdown;
+    position: relative;
+}
+
+.dropdown__menu {
+    position-anchor: --dropdown;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    position: absolute;
+    margin-top: var(--space-1);
+
+    background-color: var(--clr-bg-surface);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--clr-line-strong);
+    padding: var(--space-2);
+}
+
+.dropdown__menu .icon {
+    margin-left: calc(var(--size) * -0.2)
+}
+
+.dropdown__item {
+    display: flex;
+    align-items: center;
+    column-gap: var(--space-2);
+    text-decoration: none;
+    padding: var(--space-2) var(--space-4);
+    line-height: 1;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-wrap: nowrap;
+}
+
+.dropdown__item:hover {
+    background-color: var(--clr-bg-dim);
+}
+
+.dropdown__item:focus-visible {
+    outline: 2px solid black;
+    outline-offset: 2px;
+}
+
 :where([data-dropdown]) {
     position: relative;
 }
@@ -601,15 +672,24 @@ textarea.input {
     margin-inline: auto;
 }
 
+
 @media (min-width: 375px) {
     :root {
         --padding-inline-page: var(--space-3);
+    }
+
+    .form-container {
+        padding: var(--space-6);
     }
 }
 
 @media (min-width: 480px) {
     :root {
         --padding-inline-page: var(--space-6);
+    }
+
+    .form-container {
+        padding: var(--space-8);
     }
 }
 

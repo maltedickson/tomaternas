@@ -83,7 +83,7 @@
         <div id="prep-instructions-container" hidden>
             <p>Beskriv förberedelsen.</p>
             <textarea name="prep-instructions" rows="3"
-                placeholder="Vad ska göras? Till exempel &quot;Tina räkorna.&quot;"></textarea>
+                placeholder="Vad ska göras? Till exempel &quot;Tina räkorna.&quot;" class="input"></textarea>
             {{if .L.Errors.PrepTimePositiveAndPrepInstructionsEmpty}}
             <p class="form-error">Beskrivning av förberedelsen som utgör förberedelsetiden måste anges.</p>
             {{end}}
