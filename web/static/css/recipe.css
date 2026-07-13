@@ -267,6 +267,10 @@
     position: relative;
 }
 
+.comment--yours {
+    border-color: var(--clr-primary);
+}
+
 .comment__kebab-menu {
     position: absolute;
     top: var(--space-3);
