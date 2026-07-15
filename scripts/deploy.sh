@@ -8,6 +8,7 @@ LOCAL_BINARY_NAME="server"
 TMP_PATH="/tmp/tomaternas-server-new"
 
 echo "Building..."
+templ generate
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o $LOCAL_BINARY_NAME ./cmd/server
 
 echo "Uploading..."
