@@ -183,6 +183,7 @@ body:has(.dragging) select {
 .ingr-section__grip {
     height: 100%;
     padding-inline: var(--space-1);
+    touch-action: none;
 }
 
 
@@ -254,6 +255,7 @@ body:has(.dragging) select {
     cursor: pointer;
     padding: var(--space-1);
     border-radius: var(--radius-sm);
+    touch-action: none;
 
     &:hover {
         background-color: var(--clr-bg-dim);
