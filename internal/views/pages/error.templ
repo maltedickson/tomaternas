@@ -1,0 +1,13 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+import "fmt"
+
+templ Error(statusCode int, message string) {
+	@layouts.Base(fmt.Sprintf("%d %s", statusCode, message), nil) {
+		<div class="wrapper">
+			<h1>{ statusCode }</h1>
+			<p>{ message }</p>
+		</div>
+	}
+}

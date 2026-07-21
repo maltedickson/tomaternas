@@ -1,0 +1,41 @@
+package components
+
+import (
+	"github.com/maltedickson/tomaternas/internal/middleware"
+	"github.com/maltedickson/tomaternas/internal/views/components/icons"
+	"net/url"
+)
+
+templ AuthMenu() {
+	if user := middleware.GetUser(ctx); user != nil {
+		<div class="dropdown">
+			<button
+				popovertarget="popover-auth-menu"
+				class="dropdown__toggle btn btn--secondary"
+			>
+				@icons.User("")
+				{ user.DisplayName }
+			</button>
+			<div popover id="popover-auth-menu" class="dropdown__menu">
+				<a href="/settings" class="dropdown__item">
+					@icons.Settings("")
+					Inställningar
+				</a>
+				<form action="/logout" method="POST">
+					<input type="hidden" name="next" value={ middleware.GetPath(ctx) }/>
+					<button type="submit" class="dropdown__item">
+						@icons.Logout("")
+						Logga ut
+					</button>
+				</form>
+			</div>
+		</div>
+	} else {
+		<a
+			href={ "/login?next=" + url.QueryEscape(middleware.GetPath(ctx)) }
+			class="btn btn--secondary"
+		>
+			Logga in
+		</a>
+	}
+}

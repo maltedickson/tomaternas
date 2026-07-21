@@ -1,0 +1,527 @@
+package components
+
+import (
+	"fmt"
+	"github.com/maltedickson/tomaternas/internal/models"
+	"github.com/maltedickson/tomaternas/internal/views/components/icons"
+	"slices"
+	"strconv"
+	"time"
+)
+
+type RecipeFormModel struct {
+	models.RecipeData
+	ImgSrc string
+	Errors models.RecipeValidationError
+}
+
+type RecipeFormOptions struct {
+	Action           string
+	Class            string
+	CancelHref       string
+	SubmitButtonText string
+}
+
+templ RecipeForm(
+	m RecipeFormModel,
+	options RecipeFormOptions,
+) {
+	<link rel="stylesheet" href="/static/css/recipe-form.css"/>
+	<form
+		method="POST"
+		action={ options.Action }
+		enctype="multipart/form-data"
+		id="form-recipe"
+		class={ options.Class }
+	>
+		<h2 class="mt-0">Receptets namn</h2>
+		<input
+			type="text"
+			name="title"
+			placeholder="Vad vill du kalla receptet?"
+			value={ m.Title }
+			required
+			class="input"
+		/>
+		if m.Errors.TitleEmpty {
+			@InputError("Titel krävs.")
+		}
+		<div
+			class={ "img-upload", templ.KV("has-img", m.ImgSrc != "") }
+		>
+			<h2>Foto</h2>
+			<label
+				for="input-img"
+				class="img-upload__label"
+			>
+				<input
+					type="file"
+					name="image"
+					accept="image/png, image/jpeg"
+					id="input-img"
+					required?={ m.ImgSrc == "" }
+					class="img-upload__input"
+				/>
+				<div class="img-upload__placeholder">
+					@icons.Photo("icon--2xl")
+					Ladda upp bild
+				</div>
+				<img
+					src={ m.ImgSrc }
+					if m.ImgSrc != "" {
+						data-restore-src={ m.ImgSrc }
+					}
+					alt="Serveringsförslag"
+					class="img-upload__preview"
+				/>
+				<div class="img-upload__hover">
+					Ändra bild
+				</div>
+			</label>
+			if m.ImgSrc != "" {
+				<button
+					type="button"
+					onclick="restoreImg()"
+					class="img-upload__restore btn btn--secondary mt-4"
+				>
+					@icons.Restore("")
+					Återställ
+				</button>
+			}
+		</div>
+		if m.Errors.ImageMissing {
+			@InputError("Bild krävs.")
+		}
+		if m.Errors.ImageContentTypeNotJpegOrPng {
+			@InputError("Bara JPEG, JPG och PNG är tillåtna.")
+		}
+		<h2>Tillagningstid</h2>
+		<div class="time-slider">
+			<div class="time-slider__ticks" id="slider-ticks" aria-hidden="true">
+				Tid:
+				<div style="--m: 15;">15m</div>
+				<div style="--m: 30;">30m</div>
+				<div style="--m: 45;">45m</div>
+				<div style="--m: 60;">1h</div>
+				<div style="--m: 90;">1h30</div>
+				<div style="--m: 120;">2h+</div>
+			</div>
+			<input
+				type="range"
+				id="time-slider"
+				name="cook-time"
+				min="0"
+				max="120"
+				step="5"
+				value={ m.CookTimeSeconds / 60 }
+				class="time-slider__input slider"
+			/>
+		</div>
+		if m.Errors.CookTimeNotPositive {
+			@InputError("Tillagningstiden måste vara större än noll.")
+		}
+		<h2>Förberedelsetid</h2>
+		<p>Ange antal timmar.</p>
+		<input
+			type="number"
+			name="prep-time"
+			min="0"
+			value={ m.PrepTimeSeconds / 3600 }
+			oninput="showOrHidePrepInstructions()"
+			class="input"
+		/>
+		if m.Errors.PrepTimeNegative {
+			@InputError("Förberedelsetiden måste vara större än eller lika med noll.")
+		}
+		<div id="prep-instructions-container" hidden?={ m.PrepTimeSeconds == 0 }>
+			<p>Beskriv vad som behöver förberedas.</p>
+			<textarea
+				name="prep-instructions"
+				placeholder="Vad ska göras? Till exempel &quot;Tina räkorna.&quot;"
+				rows="3"
+				class="input"
+			>
+				{ m.PrepInstructions }
+			</textarea>
+			if m.Errors.PrepTimePositiveAndPrepInstructionsEmpty {
+				@InputError("Beskrivning av förberedelsen som utgör förberedelsetiden måste anges.")
+			}
+		</div>
+		<h2>Taggar</h2>
+		<div class="tags-editor">
+			<div>
+				<h3>Måltidstyp</h3>
+				<div class="chips">
+					for _, tag := range models.AllowedMealTypes {
+						<label class="chip">
+							<input
+								type="checkbox"
+								name="meal-types[]"
+								value={ tag }
+								checked?={ slices.Contains(m.MealTypes, tag) }
+							/>
+							{ tag }
+						</label>
+					}
+				</div>
+				if m.Errors.MealTypesHaveInvalidValues {
+					@InputError("Tillse att bara ange korrekta måltidstyper.")
+				}
+				if m.Errors.MealTypesHaveDuplicates {
+					@InputError("En måltidstyp får enbart inkluderas en gång (kopior är ej tillåtna).")
+				}
+				if m.Errors.MealTypesEmpty {
+					@InputError("Minst en måltidstyp behöver fyllas i.")
+				}
+			</div>
+			<div>
+				<h3>Specialkost</h3>
+				<div class="chips">
+					for _, tag := range models.AllowedDietaryTags {
+						<label class="chip">
+							<input
+								type="checkbox"
+								name="diets[]"
+								value={ tag }
+								checked?={ slices.Contains(m.DietaryTags, tag) }
+							/>
+							{ tag }
+						</label>
+					}
+				</div>
+				if m.Errors.DietaryTagsHaveInvalidValues {
+					@InputError("Tillse att bara ange korrekta specialkoster.")
+				}
+				if m.Errors.DietaryTagsHaveDuplicates {
+					@InputError("En specialkost får enbart inkluderas en gång (kopior är ej tillåtna).")
+				}
+				if m.Errors.DietaryTagsContainVeganButNotVegetarian {
+					@InputError("Ett veganskt recept måste även vara vegetariskt.")
+				}
+				if m.Errors.DietaryTagsContainVeganButNotMilkFree {
+					@InputError("Ett veganskt recept måste även vara mjölkfritt.")
+				}
+			</div>
+			<div>
+				<h3>Övrigt</h3>
+				<div class="chips">
+					for _, tag := range models.AllowedOtherTags {
+						<label class="chip">
+							<input
+								type="checkbox"
+								name="tags[]"
+								value={ tag }
+								checked?={ slices.Contains(m.OtherTags, tag) }
+							/>
+							{ tag }
+						</label>
+					}
+				</div>
+				if m.Errors.OtherTagsHaveInvalidValues {
+					@InputError("Tillse att bara ange korrekta etiketter.")
+				}
+				if m.Errors.OtherTagsHaveDuplicates {
+					@InputError("En etikett får enbart inkluderas en gång (kopior är ej tillåtna).")
+				}
+			</div>
+		</div>
+		<h2>Beskrivning</h2>
+		<textarea
+			name="description"
+			placeholder="Valfri beskrivning av receptet. Berätta gärna varifrån det kommer!"
+			rows="5"
+			class="input"
+		>
+			{ m.Description }
+		</textarea>
+		<h2>Antal portioner</h2>
+		<p>Hur många portioner är mängderna i ingredienslistan anpassade för?</p>
+		{{
+			predefined := []int{1, 2, 3, 4, 6, 8}
+			isPredefined := -1 != slices.IndexFunc(
+				predefined,
+				func(num int) bool {
+					return m.Servings == fmt.Sprintf("%d port", num)
+				},
+			)
+		}}
+		<div class="servings">
+			<div class="servings__predefined">
+				for _, value := range predefined {
+					{{ servings := fmt.Sprintf("%d port", value) }}
+					<input
+						type="radio"
+						name="servings"
+						id={ "servings-" + strconv.Itoa(value) }
+						checked?={ servings == m.Servings }
+						value={ servings }
+						class="servings__radio"
+					/>
+					<label
+						for={ "servings-" + strconv.Itoa(value) }
+						class="servings__btn btn btn--secondary"
+					>{ value }</label>
+				}
+			</div>
+			<div class="servings__custom">
+				<input
+					type="radio"
+					name="servings"
+					id="servings-custom"
+					checked?={ !slices.ContainsFunc(predefined, func(v int) bool {
+                        return m.Servings == fmt.Sprintf("%d port", v)
+                    }) }
+					value=""
+					onkeydown="customServingsBtnKeydown(event)"
+					class="servings__radio"
+				/>
+				<label
+					for="servings-custom"
+					onclick="focusCustomServingsInput()"
+					class="servings__btn btn btn--secondary"
+				>Annat</label>
+				<label
+					for="servings-custom"
+					onclick="focusCustomServingsInput()"
+					class="servings__custom-input-label"
+				></label>
+				<input
+					type="text"
+					name="custom-servings"
+					placeholder="Antal + enhet, t.ex. 15 port"
+					disabled?={ isPredefined }
+					if !isPredefined {
+						value={ m.Servings }
+					}
+					class="servings__custom-input input"
+				/>
+			</div>
+		</div>
+		<h2>Ingredienser</h2>
+		<template id="template-ingr-section">
+			@IngredientSection(models.IngredientSection{})
+		</template>
+		<template id="template-ingr">
+			@Ingredient(models.Ingredient{})
+		</template>
+		<input type="hidden" name="ingredients"/>
+		<div class="ingr-sections">
+			for _, section := range m.IngredientSections {
+				@IngredientSection(section)
+			}
+		</div>
+		<button
+			type="button"
+			onclick="newIngrSection()"
+			class="btn btn--subtle btn--full-width"
+		>
+			@icons.Plus("")
+			Ny sektion
+		</button>
+		<dialog id="modal-remove-ingr-section" class="modal">
+			<h3>Ta bort sektion</h3>
+			<p>Vill du ta bort sektionen och alla dess ingredienser?</p>
+			<div class="form-buttons">
+				<button
+					command="close"
+					commandfor="modal-remove-ingr-section"
+					type="button"
+					class="btn btn--secondary"
+				>Avbryt</button>
+				<button
+					type="button"
+					onclick="removeIngrSection()"
+					class="btn btn--primary"
+				>Ja, ta bort</button>
+			</div>
+		</dialog>
+		<dialog id="modal-edit-ingr" class="modal">
+			<h3>Redigera ingrediens</h3>
+			<label for="input-edit-ingr-name" class="label">Ingrediens</label>
+			<input
+				type="text"
+				placeholder="Ingrediens, till exempel &quot;gräddfil&quot;"
+				onkeydown="onIngrEditInputKeydown(event, this)"
+				oninput="onIngrEditInput()"
+				id="input-edit-ingr-name"
+				class="input"
+			/>
+			<label for="input-edit-ingr-amount" class="label">Mängd</label>
+			<input
+				type="text"
+				placeholder="Mängd, till exempel &quot;2,5 dl&quot;"
+				enterkeyhint="done"
+				onkeydown="onIngrEditInputKeydown(event, this)"
+				oninput="onIngrEditInput()"
+				id="input-edit-ingr-amount"
+				class="input"
+			/>
+			<div class="form-buttons">
+				<button
+					command="close"
+					commandfor="modal-edit-ingr"
+					type="button"
+					class="btn btn--secondary"
+				>Avbryt</button>
+				<button
+					type="button"
+					onclick="saveIngrEdit()"
+					id="btn-save-edit-ingr"
+					class="btn btn--primary"
+				>Spara</button>
+			</div>
+		</dialog>
+		if m.Errors.NonFirstIngredientSectionHeadingEmpty {
+			@InputError("Alla förutom den första ingredienssektionen kräver rubrik.")
+		}
+		if m.Errors.IngredientNameEmpty {
+			@InputError("Alla ingredienser kräver ett namn.")
+		}
+		if m.Errors.IngredientSectionEmpty {
+			@InputError("Alla ingredienssektioner måste ha minst en ingrediens.")
+		}
+		if m.Errors.IngredientSectionsEmpty {
+			@InputError("Minst en ingrediens krävs.")
+		}
+		<section>
+			<h2>Instruktioner</h2>
+			<textarea
+				type="text"
+				name="instructions"
+				required
+				id="input-instructions"
+				rows="10"
+				class="input"
+			>
+				{ m.Instructions }
+			</textarea>
+		</section>
+		if m.Errors.InstructionsEmpty {
+			@InputError("Instruktioner krävs.")
+		}
+		<div class="form-buttons">
+			if options.CancelHref != "" {
+				<a href={ options.CancelHref } class="btn btn--secondary">Avbryt</a>
+			}
+			<button type="submit" class="btn btn--primary">
+				{ options.SubmitButtonText }
+			</button>
+		</div>
+	</form>
+	<script src="/static/js/recipe-form.js"></script>
+}
+
+templ IngredientSection(section models.IngredientSection) {
+	<div class="ingr-section">
+		<div class="ingr-section__heading">
+			<button
+				type="button"
+				onpointerdown="onSectionGripDown(event, this)"
+				class="ingr-section__grip btn btn--subtle"
+			>
+				@icons.GripVertical("")
+			</button>
+			<input
+				type="text"
+				placeholder="Rubrik"
+				value={ section.Heading }
+				onkeydown="onIngrHeadingKeydown(event, this)"
+				class="ingr-section__heading-input input"
+			/>
+			<button
+				type="button"
+				onclick="showRemoveIngrSectionDialog(this)"
+				class="btn btn--subtle btn--sq"
+			>
+				@icons.Trash("")
+			</button>
+		</div>
+		<div class="ingr-section__ingrs">
+			for _, ingredient := range section.Ingredients {
+				@Ingredient(ingredient)
+			}
+		</div>
+		<label class="ingr-section__add-label">Ny ingrediens</label>
+		<div class="add-ingr">
+			<div class="add-ingr__inputs">
+				<input
+					type="text"
+					placeholder="Ingrediens"
+					onkeydown="ingredientInputKeydown(event, this)"
+					oninput="validateIngredientInputs(this)"
+					data-name="name"
+					class="add-ingr__input input"
+				/>
+				<input
+					type="text"
+					placeholder="Mängd"
+					onkeydown="ingredientInputKeydown(event, this)"
+					oninput="validateIngredientInputs(this)"
+					data-name="amount"
+					enterkeyhint="send"
+					class="add-ingr__input input"
+				/>
+			</div>
+			<button
+				type="button"
+				onclick="tryAddIngredient(event, this)"
+				disabled
+				class="add-ingr__button btn btn--secondary"
+			>
+				@icons.Plus("")
+			</button>
+		</div>
+	</div>
+}
+
+templ Ingredient(ingredient models.Ingredient) {
+	<div class="ingr">
+		<button
+			type="button"
+			onpointerdown="onIngredientGripDown(event, this)"
+			class="ingr__grip"
+		>
+			@icons.GripVertical("")
+		</button>
+		<div data-name class="ingr__text">{ ingredient.Name }</div>
+		<div data-amount class="ingr__text">{ ingredient.Amount }</div>
+		<div class="dropdown">
+			<button
+				type="button"
+				onclick="fixIngredientMenuId(this)"
+				class="dropdown__toggle btn btn--sq btn--subtle"
+			>
+				@icons.DotsVertical("")
+			</button>
+			<div
+				popover
+				class="dropdown__menu"
+			>
+				<button
+					type="button"
+					onclick="showEditIngrModal(this)"
+					class="dropdown__item"
+				>
+					@icons.Edit("")
+					Ändra
+				</button>
+				<button
+					type="button"
+					onclick="removeIngr(this)"
+					class="dropdown__item"
+				>
+					@icons.Trash("")
+					Ta bort
+				</button>
+			</div>
+		</div>
+	</div>
+}
+
+func calcImgSrc(filename string) string {
+	return fmt.Sprintf("/uploads/recipes/%s?v=%d", filename, time.Now().Unix())
+}
+
+func calcDraftImgSrc(filename string) string {
+	return fmt.Sprintf("/uploads/recipes/drafts/%s?v=%d", filename, time.Now().Unix())
+}

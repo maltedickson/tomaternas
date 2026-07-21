@@ -1,0 +1,26 @@
+package layouts
+
+import "github.com/maltedickson/tomaternas/internal/views/components"
+
+templ Base(title string, head templ.Component) {
+	<!DOCTYPE html>
+	<html lang="sv">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta
+				name="viewport"
+				content="width=device-width, initial-scale=1.0"
+			/>
+			<link rel="icon" href="/static/img/tomaternas_icon.svg" type="image/svg+xml"/>
+			<link rel="stylesheet" href="/static/css/main.css"/>
+			<title>{ title }</title>
+			if head != nil {
+				@head
+			}
+		</head>
+		<body>
+			@components.TopBar()
+			{ children... }
+		</body>
+	</html>
+}

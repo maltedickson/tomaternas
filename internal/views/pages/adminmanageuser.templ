@@ -1,0 +1,192 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/maltedickson/tomaternas/internal/config"
+	"github.com/maltedickson/tomaternas/internal/models"
+	"github.com/maltedickson/tomaternas/internal/views"
+	"github.com/maltedickson/tomaternas/internal/views/components"
+	"github.com/maltedickson/tomaternas/internal/views/layouts"
+)
+
+type AdminManageUserModel struct {
+	ManagedUser models.User
+	Errors      models.CreateUserError
+}
+
+templ AdminManageUserHead() {
+	<link rel="stylesheet" href="/static/css/admin-manage-user.css"/>
+}
+
+templ AdminManageUser(m AdminManageUserModel) {
+	@layouts.Base("Admin - Hantera användare", AdminManageUserHead()) {
+		<div class="wrapper grid">
+			<div>
+				<p>
+					<a href="/admin/users" class="link">Tillbaka till alla användare</a>
+				</p>
+				<h1>Hantera användare <q>{ m.ManagedUser.Username }</q></h1>
+				<div class="table-container mt-4 lg:span-4">
+					<table class="overview">
+						<tr>
+							<td>ID</td>
+							<td>{ m.ManagedUser.ID }</td>
+						</tr>
+						<tr>
+							<td>Skapad</td>
+							<td>
+								<time datetime={ views.FormatDateTime(m.ManagedUser.CreatedAt) }>
+									{ views.FormatDateTime(m.ManagedUser.CreatedAt) }
+								</time>
+							</td>
+						</tr>
+						<tr>
+							<td>Uppdaterad senast</td>
+							<td>
+								<time datetime={ views.FormatDateTime(m.ManagedUser.UpdatedAt) }>
+									{ views.FormatDateTime(m.ManagedUser.UpdatedAt) }
+								</time>
+							</td>
+						</tr>
+					</table>
+				</div>
+			</div>
+			<section class="lg:span-3">
+				<h2>Användarnamn</h2>
+				<p>Nuvarande värde: { m.ManagedUser.Username }</p>
+				<form
+					action={ fmt.Sprintf("/admin/users/%d/username", m.ManagedUser.ID) }
+					method="POST"
+				>
+					<label for="username" class="label">
+						Nytt användarnamn
+					</label>
+					<input
+						type="text"
+						name="username"
+						id="username"
+						autocomplete="off"
+						required
+						class="input"
+					/>
+					if m.Errors.UsernameMissing {
+						@components.InputError("Användarnamn krävs.")
+					}
+					if m.Errors.UsernameTaken {
+						@components.InputError("Användarnamn är upptaget.")
+					}
+					<button type="submit" class="btn btn--primary">
+						Uppdatera
+					</button>
+				</form>
+			</section>
+			<section class="lg:span-3">
+				<h2>Visningsnamn</h2>
+				<p>Nuvarande värde: { m.ManagedUser.DisplayName }</p>
+				<form
+					action={ fmt.Sprintf("/admin/users/%d/display-name", m.ManagedUser.ID) }
+					method="POST"
+				>
+					<label for="display-name" class="label">
+						Nytt visningsnamn
+					</label>
+					<input
+						type="text"
+						name="display-name"
+						id="display-name"
+						autocomplete="off"
+						required
+						class="input"
+					/>
+					if m.Errors.DisplayNameNotBetween1And64Chars {
+						@components.InputError("Visningsnamnet måste vara mellan 1 och 64 tecken.")
+					}
+					if m.Errors.DisplayNameTaken {
+						@components.InputError("Visningsnamnet är upptaget.")
+					}
+					<button type="submit" class="btn btn--primary">
+						Uppdatera
+					</button>
+				</form>
+			</section>
+			<section class="lg:span-3">
+				<h2>Lösenord</h2>
+				<p>
+					Nuvarande lösenordshash:
+					<code>{ m.ManagedUser.PasswordHash }</code>
+				</p>
+				<form
+					action={ fmt.Sprintf("/admin/users/%d/password", m.ManagedUser.ID) }
+					method="POST"
+				>
+					<label for="password" class="label">
+						Nytt lösenord
+					</label>
+					<input
+						type="password"
+						name="password"
+						id="password"
+						autocomplete="off"
+						minlength="15"
+						required
+						class="input"
+					/>
+					if m.Errors.PasswordTooShort {
+						@components.InputError(fmt.Sprintf(
+							"Lösenordet måste vara minst %d tecken.",
+							config.MinPasswordLength,
+						))
+					}
+					<label for="confirm-password" class="label">
+						Bekräfta nytt lösenord
+					</label>
+					<input
+						type="password"
+						name="confirm-password"
+						id="confirm-password"
+						autocomplete="off"
+						minlength="15"
+						required
+						class="input"
+					/>
+					if m.Errors.ConfirmDoesNotMatch {
+						@components.InputError("Lösenorden matchar inte.")
+					}
+					<button type="submit" class="btn btn--primary">
+						Uppdatera
+					</button>
+				</form>
+			</section>
+			<section class="lg:span-3">
+				<h2>Roll</h2>
+				<p>
+					Nuvarande roll: { m.ManagedUser.Role }
+				</p>
+				<form
+					action={ fmt.Sprintf("/admin/users/%d/role", m.ManagedUser.ID) }
+					method="POST"
+				>
+					<label for="password" class="label">
+						Ny roll
+					</label>
+					<fieldset>
+						<label>
+							<input type="radio" name="role" value="user"/>
+							Användare
+						</label>
+						<label>
+							<input type="radio" name="role" value="admin"/>
+							Admin
+						</label>
+					</fieldset>
+					if m.Errors.ConfirmDoesNotMatch {
+						@components.InputError("Rollen finns inte.")
+					}
+					<button type="submit" class="btn btn--primary">
+						Uppdatera
+					</button>
+				</form>
+			</section>
+		</div>
+	}
+}

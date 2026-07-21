@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/maltedickson/tomaternas/internal/apperrors"
 	"github.com/maltedickson/tomaternas/internal/database"
 	"github.com/maltedickson/tomaternas/internal/models"
 	"github.com/maltedickson/tomaternas/internal/passwords"
@@ -23,7 +24,7 @@ func NewAuthService(db *database.DB) *AuthService {
 func (s *AuthService) Login(ctx context.Context, username, password string) (*models.Session, error) {
 	user, err := s.db.GetUserByUsername(ctx, username)
 	if err != nil {
-		return nil, errors.New("invalid credentials")
+		return nil, apperrors.ErrInvalidCredentials
 	}
 
 	ok, err := passwords.ComparePasswordAndHash(password, user.PasswordHash)
@@ -31,7 +32,7 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (*mo
 		return nil, err
 	}
 	if !ok {
-		return nil, errors.New("invalid credentials")
+		return nil, apperrors.ErrInvalidCredentials
 	}
 	token, err := generateSessionToken()
 	if err != nil {

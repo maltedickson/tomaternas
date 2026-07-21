@@ -1,0 +1,54 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/maltedickson/tomaternas/internal/models"
+	"github.com/maltedickson/tomaternas/internal/views"
+	"github.com/maltedickson/tomaternas/internal/views/layouts"
+)
+
+templ AdminUsers(users []models.User) {
+	@layouts.Base("Admin - Hantera användarkonton", templ.NopComponent) {
+		<div class="wrapper">
+			<h1>Alla användare</h1>
+			<div class="table-container mt-4">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>ID</th>
+							<th>Användarnamn</th>
+							<th>Visningsnamn</th>
+							<th>Roll</th>
+							<th>Ändrad</th>
+							<th>Skapad</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, user := range users {
+							<tr>
+								<td>{ user.ID }</td>
+								<td>{ user.Username }</td>
+								<td>{ user.DisplayName }</td>
+								<td>{ user.Role }</td>
+								<td>{ views.FormatDateTime(user.UpdatedAt) }</td>
+								<td>{ views.FormatDateTime(user.CreatedAt) }</td>
+								<td>
+									<a
+										href={ fmt.Sprintf(
+                                            "/admin/users/%d/edit",
+                                            user.ID,
+                                        ) }
+										class="link"
+									>Hantera</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			<a href="/admin/users/new" class="btn btn--primary mt-8">
+				Skapa ny användare
+			</a>
+		</div>
+	}
+}

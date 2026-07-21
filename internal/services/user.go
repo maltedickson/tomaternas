@@ -32,29 +32,56 @@ func GetRole(roleStr string) (models.UserRole, bool) {
 	return role, ok
 }
 
-func (s *UserService) CreateUser(ctx context.Context, username, displayName, password string, role models.UserRole) (*models.User, error) {
-	if username == "" || password == "" {
-		return nil, errors.New("username and password required")
-	}
+func (s *UserService) CreateUser(
+	ctx context.Context,
+	username,
+	displayName,
+	password string,
+	confirmPassword string,
+	roleStr string,
+) (*models.User, error) {
+	username = strings.TrimSpace(username)
+	displayName = strings.TrimSpace(displayName)
 
-	_, err := s.db.GetUserByUsername(ctx, username)
-	if err == nil {
-		return nil, errors.New("username already exists")
+	var errs models.CreateUserError
+	if username == "" {
+		errs.UsernameMissing = true
 	}
-
+	if len(displayName) < 1 || len(displayName) > 64 {
+		errs.DisplayNameNotBetween1And64Chars = true
+	}
+	if len(password) < config.MinPasswordLength {
+		errs.PasswordTooShort = true
+	}
+	if password != confirmPassword {
+		errs.ConfirmDoesNotMatch = true
+	}
+	role, ok := GetRole(roleStr)
+	if !ok {
+		errs.RoleInvalid = true
+	}
+	if errs.HasErrors() {
+		return nil, errs
+	}
 	passwordHash := passwords.Hash(password, passwords.DefaultParams)
-
 	user := &models.User{
 		Username:     username,
 		DisplayName:  displayName,
 		PasswordHash: passwordHash,
 		Role:         role,
 	}
-
 	if err := s.db.CreateUser(ctx, user); err != nil {
-		return nil, err
+		if errors.Is(err, apperrors.ErrUsernameTaken) {
+			errs.UsernameTaken = true
+		} else if errors.Is(err, apperrors.ErrDisplayNameTaken) {
+			errs.DisplayNameTaken = true
+		} else {
+			return nil, fmt.Errorf("creating user: %w", err)
+		}
 	}
-
+	if errs.HasErrors() {
+		return nil, errs
+	}
 	return user, nil
 }
 
@@ -69,16 +96,31 @@ func (s *UserService) GetUser(ctx context.Context, id int) (*models.User, error)
 	return user, nil
 }
 
-func (s *UserService) GetAllUsers(ctx context.Context) ([]*models.User, error) {
+func (s *UserService) GetAllUsers(ctx context.Context) ([]models.User, error) {
 	return s.db.GetAllUsers(ctx)
 }
 
 func (s *UserService) UpdateUsername(ctx context.Context, id int, newUsername string) error {
-	_, err := s.db.GetUserByUsername(ctx, newUsername)
-	if err == nil {
-		return errors.New("username already exists")
+	var errs models.CreateUserError
+	newUsername = strings.TrimSpace(newUsername)
+	if newUsername == "" {
+		errs.UsernameMissing = true
 	}
-	return s.db.UpdateUsername(ctx, id, newUsername)
+	if errs.HasErrors() {
+		return errs
+	}
+	err := s.db.UpdateUsername(ctx, id, newUsername)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrUsernameTaken) {
+			errs.UsernameTaken = true
+		} else {
+			return fmt.Errorf("updating username: %w", err)
+		}
+	}
+	if errs.HasErrors() {
+		return errs
+	}
+	return nil
 }
 
 type DisplayNameValidationErr struct {
@@ -89,95 +131,119 @@ func (vErr DisplayNameValidationErr) Error() string {
 	return "display name validation failed"
 }
 
-// UpdateDisplayName returns ErrConflict if the display name is already taken,
-// or a DisplayNameValidationErr on validation failure.
 func (s *UserService) UpdateDisplayName(
 	ctx context.Context,
-	id int,
+	user models.User,
 	displayName string,
 ) error {
+	return s.UpdateDisplayNameForUserWithID(ctx, user, user.ID, displayName)
+}
+
+func (s *UserService) UpdateDisplayNameForUserWithID(
+	ctx context.Context,
+	user models.User,
+	userID int,
+	displayName string,
+) error {
+	if user.ID != userID && user.Role != models.RoleAdmin {
+		return apperrors.ErrForbidden
+	}
+	var errs models.DisplayNameUpdateErr
 	displayName = strings.TrimSpace(displayName)
-	var validationErr DisplayNameValidationErr
-	if len(displayName) < 1 || len(displayName) > 32 {
-		validationErr.DisplayNameNotBetween1And64Chars = true
+	if len(displayName) < 1 || len(displayName) > 64 {
+		errs.DisplayNameNotBetween1And64Chars = true
 	}
-	if validationErr != (DisplayNameValidationErr{}) {
-		return validationErr
+	if errs.HasErrors() {
+		return errs
 	}
-	if err := s.db.UpdateDisplayName(ctx, id, displayName); err != nil {
-		return err
+	if err := s.db.UpdateDisplayName(ctx, userID, displayName); err != nil {
+		if errors.Is(err, apperrors.ErrDisplayNameTaken) {
+			errs.DisplayNameTaken = true
+		} else {
+			return err
+		}
+	}
+	if errs.HasErrors() {
+		return errs
 	}
 	return nil
 }
 
-type PasswordValidationErr struct {
-	PasswordTooShort bool
-}
-
-func (vErr PasswordValidationErr) Error() string {
-	return "password validation failed"
-}
-
-// UpdatePassword returns ErrInvalidCredentials if the supplied current password
-// is incorrect, and a PasswordValidationErr on validation failure.
+// UpdatePassword returns a PasswordUpdateError on user failure.
 func (s *UserService) UpdatePassword(
 	ctx context.Context,
-	id int,
+	user models.User,
 	currentPassword,
 	newPassword string,
+	confirmNewPassword string,
 ) error {
-	if err := validateNewPassword(newPassword); err != nil {
-		var vErr PasswordValidationErr
-		if errors.As(err, &vErr) {
-			return err
-		}
-		return fmt.Errorf("validating new password: %w", err)
-	}
-
-	user, err := s.db.GetUserByID(ctx, id)
-	if err != nil {
-		return err
-	}
+	var errs models.PasswordUpdateError
 	isCurrentPasswordCorrect, err := passwords.ComparePasswordAndHash(
 		currentPassword,
 		user.PasswordHash,
 	)
 	if err != nil {
-		return err
+		return fmt.Errorf("comparing password with hash: %w", err)
 	}
 	if !isCurrentPasswordCorrect {
-		return apperrors.ErrInvalidCredentials
+		errs.IncorrectPassword = true
 	}
-
+	if len(newPassword) < config.MinPasswordLength {
+		errs.PasswordTooShort = true
+	}
+	if newPassword != confirmNewPassword {
+		errs.ConfirmDoesNotMatch = true
+	}
 	newHash := passwords.Hash(newPassword, passwords.DefaultParams)
-	if err := s.db.UpdatePasswordHash(ctx, id, newHash); err != nil {
+	if err := s.db.UpdatePasswordHash(ctx, user.ID, newHash); err != nil {
 		return err
+	}
+	if errs.HasErrors() {
+		return errs
 	}
 	return nil
 }
 
-func (s *UserService) AdminUpdatePassword(ctx context.Context, id int, password, confirmPassword string) error {
+func (s *UserService) AdminUpdatePassword(
+	ctx context.Context,
+	id int,
+	password,
+	confirmPassword string,
+) error {
+	var errs models.CreateUserError
 	if password != confirmPassword {
-		return errors.New("confirm_not_match")
+		errs.ConfirmDoesNotMatch = true
 	}
 	if len(password) < config.MinPasswordLength {
-		return errors.New("password_too_short")
+		errs.PasswordTooShort = true
+	}
+	if errs.HasErrors() {
+		return errs
 	}
 	hash := passwords.Hash(password, passwords.DefaultParams)
-	return s.db.UpdatePasswordHash(ctx, id, hash)
-}
-
-func (s *UserService) UpdateRole(ctx context.Context, id int, role string) error {
-	return s.db.UpdateRole(ctx, id, role)
-}
-
-func validateNewPassword(password string) error {
-	var vErr PasswordValidationErr
-	if len(password) < config.MinPasswordLength {
-		vErr.PasswordTooShort = true
+	err := s.db.UpdatePasswordHash(ctx, id, hash)
+	if err != nil {
+		return fmt.Errorf("updating password hash: %w", err)
 	}
-	if vErr != (PasswordValidationErr{}) {
-		return vErr
+	return nil
+}
+
+func (s *UserService) UpdateRole(
+	ctx context.Context,
+	id int,
+	roleStr string,
+) error {
+	var errs models.CreateUserError
+	role, ok := GetRole(roleStr)
+	if !ok {
+		errs.RoleInvalid = true
+	}
+	if errs.HasErrors() {
+		return errs
+	}
+	err := s.db.UpdateRole(ctx, id, role)
+	if err != nil {
+		return fmt.Errorf("updating role: %w", err)
 	}
 	return nil
 }

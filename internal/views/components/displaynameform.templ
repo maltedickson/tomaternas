@@ -1,0 +1,31 @@
+
+package components
+
+import (
+	"github.com/maltedickson/tomaternas/internal/middleware"
+	"github.com/maltedickson/tomaternas/internal/models"
+)
+
+type DisplayNameFormModel struct {
+	Errors models.DisplayNameUpdateErr
+}
+
+templ DisplayNameForm(m DisplayNameFormModel) {
+	{{ user := middleware.MustGetUser(ctx) }}
+	<form method="POST" action="/settings/display-name">
+		<input
+			type="text"
+			name="display-name"
+			value={ user.DisplayName }
+			required
+			class="input"
+		/>
+		<button
+			type="submit"
+			id="btn-submit-display-name"
+			class="btn btn--primary"
+		>
+			Spara
+		</button>
+	</form>
+}

@@ -2,17 +2,63 @@ package main
 
 import (
 	"fmt"
-	"github.com/maltedickson/tomaternas/internal/database"
-	"github.com/maltedickson/tomaternas/internal/handlers"
-	"github.com/maltedickson/tomaternas/internal/middleware"
-	"github.com/maltedickson/tomaternas/internal/services"
-	"github.com/maltedickson/tomaternas/internal/templates"
-	"github.com/maltedickson/tomaternas/web"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
+	"slices"
+
+	"github.com/maltedickson/tomaternas/internal/database"
+	"github.com/maltedickson/tomaternas/internal/handlers"
+	"github.com/maltedickson/tomaternas/internal/middleware"
+	"github.com/maltedickson/tomaternas/internal/services"
+	"github.com/maltedickson/tomaternas/web"
 )
+
+// https://www.alexedwards.net/blog/organize-your-go-middleware-without-dependencies
+type Router struct {
+	globalChain []func(http.Handler) http.Handler
+	routeChain  []func(http.Handler) http.Handler
+	isSubRouter bool
+	*http.ServeMux
+}
+
+func NewRouter() *Router {
+	return &Router{ServeMux: http.NewServeMux()}
+}
+
+func (r *Router) Use(mw ...func(http.Handler) http.Handler) {
+	if r.isSubRouter {
+		r.routeChain = append(r.routeChain, mw...)
+	} else {
+		r.globalChain = append(r.globalChain, mw...)
+	}
+}
+
+func (r *Router) Group(fn func(r *Router)) {
+	subRouter := &Router{routeChain: slices.Clone(r.routeChain), isSubRouter: true, ServeMux: r.ServeMux}
+	fn(subRouter)
+}
+
+func (r *Router) HandleFunc(pattern string, h http.HandlerFunc) {
+	r.Handle(pattern, h)
+}
+
+func (r *Router) Handle(pattern string, h http.Handler) {
+	for _, mw := range slices.Backward(r.routeChain) {
+		h = mw(h)
+	}
+	r.ServeMux.Handle(pattern, h)
+}
+
+func (r *Router) ServeHTTP(w http.ResponseWriter, rq *http.Request) {
+	var h http.Handler = r.ServeMux
+
+	for _, mw := range slices.Backward(r.globalChain) {
+		h = mw(h)
+	}
+	h.ServeHTTP(w, rq)
+}
 
 func main() {
 	db, err := database.New()
@@ -25,80 +71,86 @@ func main() {
 		log.Fatal(err)
 	}
 
-	mux := http.NewServeMux()
-
-	staticSub, err := fs.Sub(web.StaticFiles, "static")
-	if err != nil {
-		log.Fatal(err)
-	}
-	staticFS := http.FileServer(http.FS(staticSub))
-	mux.Handle("GET /static/", http.StripPrefix("/static", staticFS))
-
-	uploadsFileServer := http.FileServer(http.Dir("./data/uploads/"))
-	mux.Handle("GET /uploads/", http.StripPrefix("/uploads", uploadsFileServer))
-
-	os.MkdirAll("data/uploads/recipes", 0755)
-
-	renderer, err := templates.NewRenderer(web.TemplateFiles)
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	authService := services.NewAuthService(db)
 	userService := services.NewUserService(db)
 	recipeService := services.NewRecipeService(db)
 	reviewService := services.NewReviewService(db)
 	commentService := services.NewCommentService(db)
 
-	handler := handlers.NewHandler(authService, userService, recipeService, reviewService, commentService, renderer)
+	handler := handlers.NewHandler(authService, userService, recipeService, reviewService, commentService)
 
-	mux.HandleFunc("GET /{$}", handler.ViewHome)
-	mux.HandleFunc("GET /recipes", handler.ViewRecipes)
-	mux.HandleFunc("GET /recipes/new", middleware.RequireAuth(handler.ViewCreateRecipe))
-	mux.HandleFunc("POST /recipes", middleware.RequireAuth(handler.CreateRecipe))
+	r := NewRouter()
+	r.Use(middleware.AuthMiddleware(authService))
+	r.Use(middleware.PathMiddleware)
+	r.Use(middleware.CounterMiddleware)
 
-	mux.HandleFunc("GET /recipes/{id}", handler.ViewRecipe)
-	mux.HandleFunc("GET /recipes/{id}/edit", middleware.RequireAuth(handler.ViewEditRecipe))
-	mux.HandleFunc("POST /recipes/{id}/delete", middleware.RequireAuth(handler.DeleteRecipe))
-	mux.HandleFunc("POST /recipes/{id}", middleware.RequireAuth(handler.UpdateRecipe))
+	staticSub, err := fs.Sub(web.StaticFiles, "static")
+	if err != nil {
+		log.Fatal(err)
+	}
+	staticFS := http.FileServer(http.FS(staticSub))
+	r.Handle("GET /static/", http.StripPrefix("/static", staticFS))
 
-	mux.HandleFunc("POST /recipes/{id}/reviews", middleware.RequireAuth(handler.CreateReview))
-	mux.HandleFunc("POST /recipes/{id}/reviews/edit", middleware.RequireAuth(handler.UpdateReview))
-	mux.HandleFunc("POST /recipes/{id}/reviews/delete", middleware.RequireAuth(handler.DeleteReview))
+	uploadsFileServer := http.FileServer(http.Dir("./data/uploads/"))
+	r.Handle("GET /uploads/", http.StripPrefix("/uploads", uploadsFileServer))
 
-	mux.HandleFunc("POST /recipes/{id}/comments", middleware.RequireAuth(handler.CreateComment))
-	mux.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/edit", middleware.RequireAuth(handler.UpdateRecipeComment))
-	mux.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/delete", middleware.RequireAuth(handler.DeleteRecipeComment))
+	os.MkdirAll("data/uploads/recipes", 0755)
+	os.MkdirAll("data/uploads/recipes/drafts", 0755)
 
-	mux.HandleFunc("GET /login", handler.ViewLogin)
-	mux.HandleFunc("POST /login", handler.Login)
-	mux.HandleFunc("POST /logout", handler.Logout)
+	r.HandleFunc("/", handler.ViewNotFound)
+	r.HandleFunc("GET /{$}", handler.ViewHome)
 
-	mux.HandleFunc("GET /settings", middleware.RequireAuth(handler.ViewSettings))
-	mux.HandleFunc("POST /settings/display-name", middleware.RequireAuth(handler.SettingsUpdateDisplayName))
-	mux.HandleFunc("POST /settings/password", middleware.RequireAuth(handler.SettingsUpdatePassword))
+	r.HandleFunc("GET /recipes", handler.ViewRecipes)
 
-	adminMux := http.NewServeMux()
+	r.HandleFunc("GET /recipes/{id}", handler.ViewRecipe)
 
-	adminMux.HandleFunc("GET /admin/dashboard", handler.ViewAdminDashboard)
-	adminMux.HandleFunc("GET /admin/users", handler.ViewUsers)
-	adminMux.HandleFunc("GET /admin/users/new", handler.ViewCreateUser)
-	adminMux.HandleFunc("POST /admin/users", handler.CreateUser)
-	adminMux.HandleFunc("GET /admin/users/{id}/edit", handler.ViewUpdateUser)
-	adminMux.HandleFunc("POST /admin/users/{id}/username", handler.UpdateUsername)
-	adminMux.HandleFunc("POST /admin/users/{id}/display-name", handler.UpdateDisplayName)
-	adminMux.HandleFunc("POST /admin/users/{id}/password", handler.UpdatePassword)
-	adminMux.HandleFunc("POST /admin/users/{id}/role", handler.UpdateRole)
-	adminMux.HandleFunc("GET /admin/recipes", handler.ViewAdminManageRecipes)
-	adminMux.HandleFunc("POST /admin/recipes/{id}/owner", handler.UpdateRecipeOwner)
+	r.HandleFunc("GET /login", handler.ViewLogin)
+	r.HandleFunc("POST /login", handler.Login)
+	r.HandleFunc("POST /logout", handler.Logout)
 
-	mux.Handle("/admin/", middleware.RequireAdmin(adminMux))
+	r.Group(func(r *Router) {
+		r.Use(middleware.RequireAuth)
 
-	middlewareStack := middleware.CreateStack(
-		middleware.AuthMiddleware(authService),
-	)
+		r.HandleFunc("GET /recipes/new", handler.ViewCreateRecipe)
+		r.HandleFunc("POST /recipes", handler.CreateRecipe)
+
+		r.HandleFunc("GET /recipes/{id}/edit", handler.ViewEditRecipe)
+		r.HandleFunc("POST /recipes/{id}/delete", handler.DeleteRecipe)
+		r.HandleFunc("POST /recipes/{id}", handler.UpdateRecipe)
+
+		r.HandleFunc("POST /recipes/{id}/reviews", handler.CreateReview)
+		r.HandleFunc("POST /recipes/{id}/reviews/edit", handler.UpdateReview)
+		r.HandleFunc("POST /recipes/{id}/reviews/delete", handler.DeleteReview)
+
+		r.HandleFunc("POST /recipes/{id}/comments", handler.CreateComment)
+		r.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/edit", handler.UpdateRecipeComment)
+		r.HandleFunc("POST /recipes/{recipeID}/comments/{commentID}/delete", handler.DeleteRecipeComment)
+
+		r.HandleFunc("GET /settings", handler.ViewSettings)
+		r.HandleFunc("POST /settings/display-name", handler.SettingsUpdateDisplayName)
+		r.HandleFunc("POST /settings/password", handler.SettingsUpdatePassword)
+	})
+
+	r.Group(func(r *Router) {
+		r.Use(middleware.RequireAdmin)
+
+		r.HandleFunc("GET /admin/dashboard", handler.ViewAdminDashboard)
+
+		r.HandleFunc("GET /admin/users", handler.ViewUsers)
+		r.HandleFunc("GET /admin/users/new", handler.ViewCreateUser)
+		r.HandleFunc("POST /admin/users", handler.CreateUser)
+		r.HandleFunc("GET /admin/users/{id}/edit", handler.ViewUpdateUser)
+		r.HandleFunc("POST /admin/users/{id}/username", handler.UpdateUsername)
+		r.HandleFunc("POST /admin/users/{id}/display-name", handler.UpdateDisplayName)
+		r.HandleFunc("POST /admin/users/{id}/password", handler.UpdatePassword)
+		r.HandleFunc("POST /admin/users/{id}/role", handler.UpdateRole)
+
+		r.HandleFunc("GET /admin/recipes", handler.ViewAdminManageRecipes)
+		r.HandleFunc("POST /admin/recipes/{id}/owner", handler.UpdateRecipeOwner)
+	})
+
 	fmt.Println("Server starting on :8080...")
-	err = http.ListenAndServe(":8080", middlewareStack(mux))
+	err = http.ListenAndServe(":8080", r)
 	if err != nil {
 		log.Fatal(err)
 	}

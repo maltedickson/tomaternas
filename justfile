@@ -3,7 +3,7 @@
 
 dev:
     templ generate -watch \
-        -watch-pattern '(.+\.go$)|(.+\.templ$)|(.+\.css$)|(.+\.js$)' \
+        -watch-pattern '(.+\.go$)|(.+\.templ$)|(.+\.css$)|(.+\.js$)|(.+\.svg$)' \
         -cmd "go run ./cmd/server" \
         -proxy "http://localhost:8080"
 

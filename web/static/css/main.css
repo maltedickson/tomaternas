@@ -178,6 +178,11 @@ strong {
     font-weight: var(--weight-bold);
 }
 
+.slider:focus-visible {
+    outline: 2px solid black;
+    outline-offset: 2px;
+}
+
 .input {
     display: block;
     border: 1px solid var(--clr-line-strong);
@@ -303,14 +308,14 @@ textarea.input {
     border: 1px solid var(--clr-line);
 }
 
-.form-error {
+.input-error {
     background-color: var(--clr-error-bg);
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--clr-error-border);
     border-radius: 4px;
 }
 
-.form-error--hidden {
+.input-error--hidden {
     display: none;
 }
 
@@ -359,6 +364,10 @@ textarea.input {
 
 .icon--xl {
     --size: 2rem;
+}
+
+.icon--2xl {
+    --size: 3rem;
 }
 
 .icon--thin {
@@ -504,12 +513,12 @@ textarea.input {
 }
 
 .modal {
-    width: fit-content;
+    width: 48rem;
     background-color: var(--clr-bg-surface);
     border-radius: var(--radius);
     border: 1px solid var(--clr-line-strong);
     padding: var(--space-6);
-    max-width: calc(100% - 2 * var(--space-2));
+    max-width: calc(100% - 2 * var(--padding-inline-page));
     margin: auto;
 }
 

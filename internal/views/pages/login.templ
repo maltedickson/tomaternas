@@ -1,0 +1,55 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+import "github.com/maltedickson/tomaternas/internal/views/components"
+
+type LoginFormModel struct {
+	Username              string
+	Next                  string
+	ErrInvalidCredentials bool
+}
+
+templ LoginHead() {
+	<link rel="stylesheet" href="/static/css/login.css"/>
+}
+
+templ Login(m LoginFormModel) {
+	@layouts.Base("Logga in", LoginHead()) {
+		<div class="login">
+			<h1 class="login__title">Logga in</h1>
+			<form action="/login" method="POST">
+				if m.ErrInvalidCredentials {
+					@components.InputError("Fel användarnamn eller lösenord")
+				}
+				if m.Next != "" {
+					<input type="hidden" name="next" value={ m.Next }/>
+				}
+				<label for="username" class="label">
+					Användarnamn
+				</label>
+				<input
+					type="text"
+					name="username"
+					id="username"
+					required
+					class="login__input input"
+				/>
+				<label for="password" class="label">
+					Lösenord
+				</label>
+				<input
+					type="password"
+					name="password"
+					id="password"
+					required
+					class="login__input input"
+				/>
+				<div class="form-buttons">
+					<button type="submit" class="btn btn--primary">
+						Logga in
+					</button>
+				</div>
+			</form>
+		</div>
+	}
+}

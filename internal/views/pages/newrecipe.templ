@@ -1,0 +1,24 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+
+import "github.com/maltedickson/tomaternas/internal/views/components"
+
+templ NewRecipeHead() {
+}
+
+templ NewRecipe(formModel components.RecipeFormModel) {
+	@layouts.Base("Skapa nytt recept", NewRecipeHead()) {
+		<div class="wrapper grid">
+			<h1>Skapa nytt recept</h1>
+			@components.RecipeForm(
+				formModel,
+				components.RecipeFormOptions{
+					Action:           "/recipes",
+					Class:            "lg:span-4",
+					SubmitButtonText: "Ladda upp",
+				},
+			)
+		</div>
+	}
+}

@@ -16,7 +16,14 @@ var AllowedDietaryTags = []string{TagVegan, TagVegetarian, "Glutenfri", TagMilkF
 var AllowedOtherTags = []string{"Festlig", "Matlåda", "Storkok"}
 
 type Recipe struct {
-	ID                 int
+	ID        int
+	OwnerID   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RecipeData
+}
+
+type RecipeData struct {
 	Title              string
 	Description        string
 	IngredientSections []IngredientSection
@@ -28,9 +35,6 @@ type Recipe struct {
 	MealTypes          []string
 	DietaryTags        []string
 	OtherTags          []string
-	OwnerID            int
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
 }
 
 type IngredientSection struct {
@@ -59,4 +63,36 @@ type RecipeOverview struct {
 
 func (recipeOverview RecipeOverview) IsVegetarian() bool {
 	return slices.Contains(recipeOverview.DietaryTags, TagVegetarian)
+}
+
+type RecipeValidationError struct {
+	ImageMissing                             bool
+	ImageContentTypeNotJpegOrPng             bool
+	TitleEmpty                               bool
+	MealTypesHaveInvalidValues               bool
+	MealTypesHaveDuplicates                  bool
+	MealTypesEmpty                           bool
+	DietaryTagsHaveInvalidValues             bool
+	DietaryTagsHaveDuplicates                bool
+	DietaryTagsContainVeganButNotVegetarian  bool
+	DietaryTagsContainVeganButNotMilkFree    bool
+	OtherTagsHaveInvalidValues               bool
+	OtherTagsHaveDuplicates                  bool
+	PrepTimeNegative                         bool
+	PrepTimePositiveAndPrepInstructionsEmpty bool
+	CookTimeNotPositive                      bool
+	ServingsEmpty                            bool
+	NonFirstIngredientSectionHeadingEmpty    bool
+	IngredientNameEmpty                      bool
+	IngredientSectionEmpty                   bool
+	IngredientSectionsEmpty                  bool
+	InstructionsEmpty                        bool
+}
+
+func (vErr RecipeValidationError) Error() string {
+	return "recipe validation failed"
+}
+
+func (result *RecipeValidationError) HasErrors() bool {
+	return *result != (RecipeValidationError{})
 }

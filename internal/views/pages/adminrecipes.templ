@@ -1,0 +1,111 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/maltedickson/tomaternas/internal/models"
+	"github.com/maltedickson/tomaternas/internal/views"
+	"github.com/maltedickson/tomaternas/internal/views/layouts"
+	"slices"
+	"strconv"
+)
+
+type AdminRecipesModel struct {
+	Recipes []models.RecipeOverview
+	Users   []models.User
+}
+
+templ AdminRecipes(m AdminRecipesModel) {
+	@layouts.Base("Admin - Hantera recept", templ.NopComponent) {
+		<div class="wrapper">
+			<h1>Alla recept</h1>
+			<div class="table-container mt-4">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>ID</th>
+							<th>Titel</th>
+							<th>Ägare</th>
+							<th>Ändrad</th>
+							<th>Skapad</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, recipe := range m.Recipes {
+							@recipeRow(recipe, m.Users)
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	}
+}
+
+templ recipeRow(recipe models.RecipeOverview, users []models.User) {
+	{{
+		ownerIndex := slices.IndexFunc(users, func(user models.User) bool {
+			return user.ID == recipe.OwnerID
+		})
+		owner := users[ownerIndex]
+		idStr := strconv.Itoa(recipe.ID)
+	}}
+	<tr>
+		<td>{ recipe.ID }</td>
+		<td>
+			<a
+				href={ fmt.Sprintf("/recipes/%d", recipe.ID) }
+				class="link"
+			>{ recipe.Title }</a>
+		</td>
+		<td>
+			<button
+				type="button"
+				command="show-modal"
+				commandfor={ "modal-change-owner-" + idStr }
+			>
+				{ owner.DisplayName }
+			</button>
+			<dialog id={ "modal-change-owner-" + idStr } class="modal">
+				<form method="POST" action={ "/admin/recipes/" + idStr + "/owner" }>
+					<h3>Byt ägare</h3>
+					<p>
+						Receptet
+						<a
+							href={ "/recipes/" + idStr }
+							class="link"
+						>{ recipe.Title }</a>
+						ägs just nu av { owner.DisplayName }.
+					</p>
+					<label for={ "select-owner-" + idStr } class="label">
+						Ny ägare
+					</label>
+					<select
+						name="owner"
+						id={ "select-owner-" + idStr }
+						autocomplete="off"
+						class="select"
+					>
+						for _, user := range users {
+							<option
+								value={ user.ID }
+								selected?={ user.ID == recipe.OwnerID }
+							>
+								{ user.DisplayName }
+							</option>
+						}
+					</select>
+					<div class="form-buttons">
+						<button
+							type="button"
+							command="close"
+							commandfor={ "modal-change-owner-" + idStr }
+							class="btn btn--secondary"
+						>Avbryt</button>
+						<button type="submit" class="btn btn--primary">Spara</button>
+					</div>
+				</form>
+			</dialog>
+		</td>
+		<td>{ views.FormatDateTime(recipe.UpdatedAt) }</td>
+		<td>{ views.FormatDateTime(recipe.CreatedAt) }</td>
+	</tr>
+}

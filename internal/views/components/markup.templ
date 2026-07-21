@@ -1,0 +1,51 @@
+package components
+
+import (
+	"regexp"
+	"strings"
+)
+
+templ Markup(markup string) {
+	for _, p := range getParagraphs(markup) {
+		<p>
+			for lineIndex, line := range getLines(p) {
+				if lineIndex != 0 {
+					<br/>
+				}
+				{ line }
+			}
+		</p>
+	}
+}
+
+func getLines(paragraph string) []string {
+	re := regexp.MustCompile(`(?:\r?\n)`)
+	chunks := re.Split(paragraph, -1)
+
+	lines := make([]string, 0, len(chunks))
+
+	for _, chunk := range chunks {
+		trimmed := strings.TrimSpace(chunk)
+		if trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+
+	return lines
+}
+
+func getParagraphs(markup string) []string {
+	re := regexp.MustCompile(`(?:\r?\n){2,}`)
+	chunks := re.Split(markup, -1)
+
+	paragraphs := make([]string, 0, len(chunks))
+
+	for _, chunk := range chunks {
+		trimmed := strings.TrimSpace(chunk)
+		if trimmed != "" {
+			paragraphs = append(paragraphs, trimmed)
+		}
+	}
+
+	return paragraphs
+}

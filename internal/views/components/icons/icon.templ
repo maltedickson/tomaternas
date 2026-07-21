@@ -1,0 +1,22 @@
+package icons
+
+templ icon(class string, isFilled bool) {
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		width="24"
+		height="24"
+		viewBox="0 0 24 24"
+		class={ "icon", class }
+		if isFilled {
+			fill="currentColor"
+		} else {
+			fill="none"
+			stroke="currentColor"
+			stroke-width="var(--icon-stroke-width, 2)"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		}
+	>
+		{ children... }
+	</svg>
+}

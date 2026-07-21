@@ -1,0 +1,21 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+
+templ AdminDashboard() {
+	@layouts.Base("Admin - Panel", templ.NopComponent) {
+		<div class="wrapper">
+			<h1>Admin</h1>
+			<p>
+				<a href="/admin/users" class="link">
+					Hantera användare
+				</a>
+			</p>
+			<p>
+				<a href="/admin/recipes" class="link">
+					Hantera recept
+				</a>
+			</p>
+		</div>
+	}
+}

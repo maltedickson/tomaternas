@@ -1,0 +1,33 @@
+package components
+
+import "github.com/maltedickson/tomaternas/internal/views/components/icons"
+
+templ Stars(avgRating float64) {
+	if avgRating > 0 {
+		<div class="rating-display">
+			for i := range 5 {
+				<div class="rating-display__star">
+					@icons.Star("", getStarVariant(i, avgRating))
+				</div>
+			}
+		</div>
+	} else {
+		<div class="rating-display rating-display--no-ratings">
+			for _ = range 5 {
+				<div class="rating-display__star">
+					@icons.Star("", icons.StarFilled)
+				</div>
+			}
+		</div>
+	}
+}
+
+func getStarVariant(starIndex int, rating float64) icons.StarVariant {
+	if float64(starIndex)+1 <= rating {
+		return icons.StarFilled
+	}
+	if float64(starIndex) < rating {
+		return icons.StarHalf
+	}
+	return icons.StarOutlined
+}

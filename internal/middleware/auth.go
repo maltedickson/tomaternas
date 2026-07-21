@@ -11,34 +11,30 @@ import (
 
 const SessionCookieName = "session_token"
 
-func AuthMiddleware(authService *services.AuthService) Middleware {
+func AuthMiddleware(authService *services.AuthService) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie(SessionCookieName)
 			if err != nil {
-				ctx := context.WithValue(r.Context(), IsAuthContextKey, false)
-				next.ServeHTTP(w, r.WithContext(ctx))
+				next.ServeHTTP(w, r)
 				return
 			}
 
 			user, err := authService.ValidateSession(r.Context(), cookie.Value)
 			if err != nil {
-				ctx := context.WithValue(r.Context(), IsAuthContextKey, false)
-				next.ServeHTTP(w, r.WithContext(ctx))
+				next.ServeHTTP(w, r)
 				return
 			}
 
 			ctx := context.WithValue(r.Context(), UserContextKey, user)
-			ctx = context.WithValue(ctx, IsAuthContextKey, true)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
 
-func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
+func RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		isAuth, ok := r.Context().Value(IsAuthContextKey).(bool)
-		if !ok || !isAuth {
+		if GetUser(r.Context()) == nil {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 			return
 		}
@@ -48,8 +44,8 @@ func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 
 func RequireAdmin(next http.Handler) http.Handler {
 	return RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := r.Context().Value(UserContextKey).(*models.User)
-		if !ok || user.Role != models.RoleAdmin {
+		user := GetUser(r.Context())
+		if user == nil || user.Role != models.RoleAdmin {
 			http.Error(w, "Förbjuden", http.StatusForbidden)
 			return
 		}
@@ -57,25 +53,24 @@ func RequireAdmin(next http.Handler) http.Handler {
 	}))
 }
 
-func GetUser(r *http.Request) (*models.User, bool) {
-	user, ok := r.Context().Value(UserContextKey).(*models.User)
-	return user, ok
-}
-
-func MustGetUser(r *http.Request) *models.User {
-	user, ok := r.Context().Value(UserContextKey).(*models.User)
-	if !ok {
-		panic(errors.New("expected client to be logged in, but found no user"))
-	}
+func GetUser(ctx context.Context) *models.User {
+	user, _ := ctx.Value(UserContextKey).(*models.User)
 	return user
 }
 
-func IsAuthenticated(r *http.Request) bool {
-	isAuth, ok := r.Context().Value(IsAuthContextKey).(bool)
-	return ok && isAuth
+func MustGetUser(ctx context.Context) models.User {
+	user := GetUser(ctx)
+	if user == nil {
+		panic(errors.New("expected client to be logged in, but found no user"))
+	}
+	return *user
 }
 
-func IsAdmin(r *http.Request) bool {
-	user, ok := GetUser(r)
-	return ok && user.Role == models.RoleAdmin
+func IsAdmin(ctx context.Context) bool {
+	user := GetUser(ctx)
+	return user != nil && user.Role == models.RoleAdmin
+}
+
+func IsLoggedIn(ctx context.Context) bool {
+	return GetUser(ctx) != nil
 }

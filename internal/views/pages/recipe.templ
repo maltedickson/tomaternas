@@ -1,0 +1,506 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/maltedickson/tomaternas/internal/middleware"
+	"github.com/maltedickson/tomaternas/internal/models"
+	"github.com/maltedickson/tomaternas/internal/views"
+	"github.com/maltedickson/tomaternas/internal/views/components"
+	"github.com/maltedickson/tomaternas/internal/views/components/icons"
+	"github.com/maltedickson/tomaternas/internal/views/layouts"
+	"slices"
+	"strconv"
+)
+
+templ RecipePageHead() {
+	<link rel="stylesheet" href="/static/css/recipe.css"/>
+	<script src="/static/js/recipe.js" defer></script>
+}
+
+templ RecipePage(
+	recipe models.Recipe,
+	owner models.User,
+	reviews []models.RecipeReviewItem,
+	comments []models.RecipeCommentItem,
+	canManage bool,
+) {
+	@layouts.Base(recipe.Title, RecipePageHead()) {
+		<div class="wrapper grid">
+			@recipeHero(recipe, owner, reviews, canManage)
+			<div class="lg:span-2 ingredients">
+				<h2>Ingredienser</h2>
+				<div class="servings">({ recipe.Servings })</div>
+				for _, section := range recipe.IngredientSections {
+					if section.Heading != "" {
+						<h3>{ section.Heading }</h3>
+					}
+					<div>
+						for _, ingredient := range section.Ingredients {
+							<div class="ingredient">
+								<div>{ ingredient.Name }</div>
+								<div>{ ingredient.Amount }</div>
+							</div>
+						}
+					</div>
+				}
+			</div>
+			<div class="lg:span-4 recipe-instructions">
+				if recipe.PrepTimeSeconds > 0 {
+					<h2>Förberedelser (ca { recipe.PrepTimeSeconds / 3600 } timmar innan)</h2>
+					@components.Markup(recipe.PrepInstructions)
+				}
+				<h2>Instruktioner</h2>
+				@components.Markup(recipe.Instructions)
+			</div>
+			@recipeReviews(recipe, reviews)
+			@recipeComments(recipe, comments)
+		</div>
+	}
+}
+
+templ recipeComments(recipe models.Recipe, comments []models.RecipeCommentItem) {
+	{{ user := middleware.GetUser(ctx) }}
+	<div class="comment-section">
+		<h2 id="comments">Kommentarer</h2>
+		if len(comments) > 0 {
+			<div class="comments">
+				for _, comment := range comments {
+					@recipeComment(recipe, comment)
+				}
+			</div>
+		} else {
+			<p>Receptet har inga kommentarer än.</p>
+		}
+		if user != nil {
+			<div class="form-container">
+				<form
+					method="POST"
+					action={ fmt.Sprintf("/recipes/%d/comments", recipe.ID) }
+					id="comment-form"
+				>
+					<h3>Skriv en kommentar</h3>
+					<p>
+						Du kommenterar på receptet
+						<strong>{ recipe.Title }</strong>.
+						Ditt visningsnamn
+						(<strong>{ user.DisplayName }</strong>)
+						kommer att synas i den publicerade kommentaren.
+					</p>
+					<textarea
+						name="comment"
+						id="input-new-comment"
+						rows="5"
+						placeholder="Dela med dig av tips, ställ en fråga eller berätta något annat kopplat till receptet."
+						required
+						class="input"
+					></textarea>
+					<div class="form-buttons">
+						<button type="submit" class="btn btn--primary">
+							Publicera kommentar
+						</button>
+					</div>
+				</form>
+			</div>
+		} else {
+			<p>
+				<a
+					href={ fmt.Sprintf("/login?next=%s%%23comment-form", middleware.GetPath(ctx)) }
+					class="link"
+				>Logga in</a>
+				för att skriva en kommentar!
+			</p>
+		}
+	</div>
+}
+
+templ recipeComment(recipe models.Recipe, comment models.RecipeCommentItem) {
+	{{ user := middleware.GetUser(ctx) }}
+	{{ isYours := user != nil && user.ID == comment.UserID }}
+	<div
+		id={ fmt.Sprintf("comment-%d", comment.ID) }
+		class={ "comment", templ.KV("comment--yours", isYours) }
+	>
+		if isYours {
+			<div class="dropdown comment__kebab-menu">
+				{{ dropdownID := fmt.Sprintf("dropdown-comment-%d", comment.ID) }}
+				<button popovertarget={ dropdownID } class="dropdown__toggle btn btn--subtle btn--sq">
+					@icons.DotsVertical("")
+				</button>
+				<div popover id={ dropdownID } onclick="this.hidePopover()" class="dropdown__menu">
+					<button onclick={ templ.JSFuncCall("setCommentEditState", comment.ID, true) } class="dropdown__item">
+						@icons.Edit("")
+						Ändra
+					</button>
+					<button command="show-modal" commandfor={ fmt.Sprintf("modal-delete-comment-%d", comment.ID) } class="dropdown__item">
+						@icons.Trash("")
+						Ta bort
+					</button>
+				</div>
+			</div>
+			<dialog id={ fmt.Sprintf("modal-delete-comment-%d", comment.ID) } class="modal">
+				<form method="POST" action={ fmt.Sprintf("/recipes/%d/comments/%d/delete", recipe.ID, comment.ID) }>
+					<h3>Radera kommentar</h3>
+					<blockquote>
+						@components.Markup(comment.Comment)
+					</blockquote>
+					<p>Är du säker på att du vill radera kommentaren permanent för alla användare?</p>
+					<div class="form-buttons">
+						<button type="button" command="close" commandfor={ "modal-delete-comment-" + strconv.Itoa(comment.ID) } class="btn btn--secondary">
+							Avbryt
+						</button>
+						<button type="submit" class="btn btn--primary">Ja, radera</button>
+					</div>
+				</form>
+			</dialog>
+		}
+		<div class="comment__meta">
+			<div class="comment__name ">{ comment.UserDisplayName }</div>
+			<div class="comment__date">{ views.FormatDateSwedishShort(comment.CreatedAt) }</div>
+		</div>
+		<div class="comment__content">
+			@components.Markup(comment.Comment)
+		</div>
+		<form
+			method="POST"
+			action={ fmt.Sprintf("/recipes/%d/comments/%d/edit", recipe.ID, comment.ID) }
+			class="comment__edit-form"
+			data-edit-form
+		>
+			<textarea name="comment" rows="1" class="input">
+				{ comment.Comment }
+			</textarea>
+			<div class="form-buttons">
+				<button type="button" onclick={ templ.JSFuncCall("setCommentEditState", comment.ID, false) } class="btn btn--secondary">
+					Avbryt
+				</button>
+				<button type="submit" class="btn btn--primary">Spara</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ recipeHero(
+	recipe models.Recipe,
+	owner models.User,
+	reviews []models.RecipeReviewItem,
+	canManage bool,
+) {
+	<div class="grid grid--tight-rows">
+		<div class="lg:span-3">
+			<img
+				src={ views.RecipeImgSrc(recipe.ID, recipe.UpdatedAt, "lg", 2) }
+				alt="Bild på färdigt resultat"
+				class="recipe-photo"
+			/>
+		</div>
+		<div class="lg:span-3">
+			<div class="meta__owner">
+				Av { owner.DisplayName }
+				&nbsp;&bull;&nbsp;
+				{ views.FormatDateSwedishShort(recipe.CreatedAt) }
+				&nbsp;&bull;&nbsp; ändrad
+				{ views.FormatDateSwedishShort(recipe.UpdatedAt) }
+			</div>
+			<h1 class="recipe-title">{ recipe.Title }</h1>
+			<div class="pills">
+				for _, tag := range getTags(recipe) {
+					<div class="pill pill--neutral">{ tag }</div>
+				}
+			</div>
+			<div class="meta__iconwtext-container">
+				<a href="#reviews">
+					<div class="meta__iconwtext">
+						{{ avgRating := calcAvgRating(reviews) }}
+						<div class="meta__stars">
+							@components.Stars(avgRating)
+						</div>
+						if avgRating > 0 {
+							<span>{ fmt.Sprintf("%.1f", avgRating) }</span>
+						}
+					</div>
+				</a>
+				<div class="meta__iconwtext">
+					@icons.Clock("")
+					<span>{ recipe.CookTimeSeconds / 60 } min</span>
+					if recipe.PrepTimeSeconds > 0 {
+						<span>(+ { recipe.PrepTimeSeconds / 3600 } h)</span>
+					}
+				</div>
+			</div>
+			<div class="recipe-description">
+				@components.Markup(recipe.Description)
+			</div>
+			if canManage {
+				<div class="recipe-actions">
+					<a
+						href={ fmt.Sprintf("/recipes/%d/edit", recipe.ID) }
+						class="btn btn--primary"
+					>
+						@icons.Edit("")
+					</a>
+					<button
+						type="button"
+						command="show-modal"
+						commandfor="modal-delete-recipe"
+						class="btn btn--primary"
+					>
+						@icons.Trash("")
+					</button>
+				</div>
+				<dialog id="modal-delete-recipe" class="modal">
+					<form
+						method="POST"
+						action={ fmt.Sprintf("/recipes/%d/delete", recipe.ID) }
+					>
+						<h3>Radera recept?</h3>
+						<p>
+							Är du säker på att du vill radera receptet permanent för alla användare?
+						</p>
+						<div class="form-buttons">
+							<button
+								type="button"
+								command="close"
+								commandfor="modal-delete-recipe"
+								class="btn btn--secondary"
+							>Avbryt</button>
+							<button type="submit" class="btn btn--primary">Ja, radera</button>
+						</div>
+					</form>
+				</dialog>
+			}
+		</div>
+	</div>
+}
+
+templ recipeReviews(recipe models.Recipe, reviews []models.RecipeReviewItem) {
+	{{ user := middleware.GetUser(ctx) }}
+	<div>
+		<h2 id="reviews" class="reviews-heading">Omdömen</h2>
+		if user == nil && len(reviews) == 0 {
+			<p>
+				Receptet har inga omdömen än.
+			</p>
+		}
+		{{ userReview := getUserReview(reviews, user) }}
+		if user != nil {
+			if userReview != nil {
+				<dialog id="dialog-edit-review" class="modal">
+					@reviewForm(recipe, userReview)
+				</dialog>
+			} else {
+				<div class="form-container create-review-form-container">
+					@reviewForm(recipe, userReview)
+				</div>
+			}
+		} else {
+			<p>
+				<a
+					href={ fmt.Sprintf(
+						"/login?next=%s%%23reviews",
+						middleware.GetPath(ctx),
+					) }
+					class="link"
+				>Logga in</a>
+				för att ge ett
+				omdöme!
+			</p>
+		}
+		if userReview != nil {
+			<dialog id="delete-review-dialog" class="modal">
+				<form
+					method="POST"
+					action={ fmt.Sprintf("/recipes/%d/reviews/delete", recipe.ID) }
+				>
+					<h3>Ta bort omdöme?</h3>
+					<p>Är du säker på att du vill ta bort ditt omdöme?</p>
+					<div class="form-buttons">
+						<button
+							type="button"
+							command="close"
+							commandfor="delete-review-dialog"
+							class="btn btn--secondary"
+						>Avbryt</button>
+						<button type="submit" class="btn btn--primary">
+							Ja, ta bort omdöme
+						</button>
+					</div>
+				</form>
+			</dialog>
+		}
+		<div class="reviews-grid grid">
+			if userReview != nil {
+				@reviewCard(*userReview, true)
+			}
+			for _, review := range reviews {
+				if user == nil || review.UserDisplayName != user.DisplayName {
+					@reviewCard(review, false)
+				}
+			}
+		</div>
+	</div>
+}
+
+templ reviewCard(review models.RecipeReviewItem, isYours bool) {
+	<div class={ "review", templ.KV("review--yours", isYours), "md:span-3 lg:span-2" }>
+		if isYours {
+			<div class="review__kebab dropdown">
+				{{ id := "dropdown-user-review" }}
+				<button
+					popovertarget={ id }
+					class="dropdown__toggle btn btn--subtle btn--sq"
+				>
+					@icons.DotsVertical("")
+				</button>
+				<div id={ id } popover class="dropdown__menu">
+					<button onclick="showReviewEditForm()" class="dropdown__item">
+						@icons.Edit("")
+						Ändra
+					</button>
+					<button command="show-modal" commandfor="delete-review-dialog" class="dropdown__item">
+						@icons.Trash("")
+						Ta bort
+					</button>
+				</div>
+			</div>
+		}
+		<div class="review__meta">
+			<div class="review__name">{ review.UserDisplayName }</div>
+			<div class="review__date">{ views.FormatDateSwedishShort(review.UpdatedAt) }</div>
+		</div>
+		<div class="stars-container">
+			@components.Stars(float64(review.Rating))
+		</div>
+		if review.Comment != "" {
+			<p>{ review.Comment }</p>
+		}
+	</div>
+}
+
+templ reviewForm(recipe models.Recipe, userReview *models.RecipeReviewItem) {
+	<form
+		method="POST"
+		if userReview != nil {
+			action={ fmt.Sprintf("/recipes/%d/reviews/edit", recipe.ID) }
+		} else {
+			action={ fmt.Sprintf("/recipes/%d/reviews", recipe.ID) }
+		}
+		class="review-form"
+	>
+		<h3>
+			if userReview != nil {
+				Ändra ditt omdöme
+			} else {
+				Skriv ett omdöme
+			}
+		</h3>
+		<div class="star-selection">
+			<div class="star-selection__stars">
+				for i := range 5 {
+					<input
+						type="radio"
+						name="rating"
+						value={ i + 1 }
+						id={ fmt.Sprintf("rating-%d", i+1) }
+						if userReview != nil && userReview.Rating == i+1 {
+							checked
+						}
+						required
+						class="star-selection__input"
+					/>
+					<label
+						for={ fmt.Sprintf("rating-%d", i+1) }
+						class="star-selection__label"
+					>
+						@icons.Star("", icons.StarFilled)
+					</label>
+				}
+			</div>
+			<div class="star-selection__descriptions">
+				<div data-rating="1" class="star-selection__description">
+					1. Äter ej
+				</div>
+				<div data-rating="2" class="star-selection__description">
+					2. Äter om bjuden
+				</div>
+				<div data-rating="3" class="star-selection__description">
+					3. Gillar tillräckligt för att laga
+				</div>
+				<div data-rating="4" class="star-selection__description">
+					4. Ser fram emot
+				</div>
+				<div data-rating="5" class="star-selection__description">
+					5. Utsökt
+				</div>
+			</div>
+		</div>
+		<label for="review-form-comment" class="label">
+			Kommentar (valfritt)
+		</label>
+		<textarea
+			name="comment"
+			id="review-form-comment"
+			rows="3"
+			placeholder="Varför tyckte du så?"
+			class="input"
+		>
+			if userReview != nil {
+				{ userReview.Comment }
+			}
+		</textarea>
+		<div class="form-buttons">
+			if userReview != nil {
+				<button
+					type="button"
+					onclick="cancelReviewEdit()"
+					class="btn btn--secondary"
+				>Avbryt</button>
+			}
+			<button type="submit" class="btn btn--primary">Spara</button>
+		</div>
+	</form>
+}
+
+func getUserReview(
+	reviews []models.RecipeReviewItem,
+	user *models.User,
+) *models.RecipeReviewItem {
+	if user == nil {
+		return nil
+	}
+	i := slices.IndexFunc(reviews, func(review models.RecipeReviewItem) bool {
+		return review.UserDisplayName == user.DisplayName
+	})
+	if i == -1 {
+		return nil
+	}
+	return &reviews[i]
+}
+
+func getTags(recipe models.Recipe) []string {
+	tags := make([]string, 0)
+	for _, tag := range recipe.MealTypes {
+		tags = append(tags, tag)
+	}
+	for _, tag := range recipe.DietaryTags {
+		if slices.Contains(recipe.DietaryTags, models.TagVegan) &&
+			(tag == models.TagVegetarian || tag == models.TagMilkFree) {
+			continue
+		}
+		tags = append(tags, tag)
+	}
+	for _, tag := range recipe.OtherTags {
+		tags = append(tags, tag)
+	}
+	return tags
+}
+
+func calcAvgRating(reviews []models.RecipeReviewItem) float64 {
+	avgRating := 0.0
+	for i := range reviews {
+		avgRating += float64(reviews[i].Rating)
+	}
+	if len(reviews) > 0 {
+		avgRating /= float64(len(reviews))
+	}
+	return avgRating
+}

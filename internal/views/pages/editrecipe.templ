@@ -1,0 +1,23 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+
+import "github.com/maltedickson/tomaternas/internal/views/components"
+import "strconv"
+
+templ EditRecipe(recipeID int, formModel components.RecipeFormModel) {
+	@layouts.Base("Redigera recept", templ.NopComponent) {
+		<div class="wrapper grid">
+			<h1>Redigera recept</h1>
+			@components.RecipeForm(
+				formModel,
+				components.RecipeFormOptions{
+					Action:           "/recipes/" + strconv.Itoa(recipeID),
+					Class:            "lg:span-4",
+					CancelHref:       "/recipes/" + strconv.Itoa(recipeID),
+					SubmitButtonText: "Spara",
+				},
+			)
+		</div>
+	}
+}

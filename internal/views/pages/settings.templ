@@ -1,0 +1,42 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+import "github.com/maltedickson/tomaternas/internal/middleware"
+import "github.com/maltedickson/tomaternas/internal/views/components"
+import "github.com/maltedickson/tomaternas/internal/models"
+
+templ SettingsHead() {
+	<link rel="stylesheet" href="/static/css/settings.css"/>
+	<script src="/static/js/settings.js" defer></script>
+}
+
+type SettingsModel struct {
+	PasswordUpdateErrs    models.PasswordUpdateError
+	DisplayNameUpdateErrs models.DisplayNameUpdateErr
+}
+
+templ Settings(m SettingsModel) {
+	@layouts.Base("Inställningar", SettingsHead()) {
+		{{ user := middleware.MustGetUser(ctx) }}
+		<div class="wrapper grid">
+			<h1>Inställningar</h1>
+			<div class="md:span-4">
+				<h2>Kontoinställningar</h2>
+				<p>
+					Användarnamn: { user.Username }
+				</p>
+				<p>
+					Kontakta Malte om du vill ändra ditt användarnamn.
+				</p>
+				<h3>Visningsnamn</h3>
+				@components.DisplayNameForm(components.DisplayNameFormModel{
+					Errors: m.DisplayNameUpdateErrs,
+				})
+				<h3 id="password">Lösenord</h3>
+				@components.PasswordForm(components.PasswordFormModel{
+					Errors: m.PasswordUpdateErrs,
+				})
+			</div>
+		</div>
+	}
+}

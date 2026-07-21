@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/maltedickson/tomaternas/internal/apperrors"
-	"github.com/maltedickson/tomaternas/internal/database"
-	"github.com/maltedickson/tomaternas/internal/models"
 	"html/template"
 	"io"
 	"mime/multipart"
@@ -17,6 +14,10 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/maltedickson/tomaternas/internal/apperrors"
+	"github.com/maltedickson/tomaternas/internal/database"
+	"github.com/maltedickson/tomaternas/internal/models"
 
 	"github.com/disintegration/imaging"
 )
@@ -30,57 +31,29 @@ func NewRecipeService(db *database.DB) *RecipeService {
 }
 
 type RecipeInput struct {
-	Image  multipart.File
-	Recipe models.Recipe
+	RecipeData models.RecipeData
+	Image      multipart.File
 }
 
-type RecipeValidationError struct {
-	ImageMissing                 bool
-	ImageContentTypeNotJpegOrPng bool
-
-	TitleEmpty bool
-
-	MealTypesHaveInvalidValues bool
-	MealTypesHaveDuplicates    bool
-	MealTypesEmpty             bool
-
-	DietaryTagsHaveInvalidValues            bool
-	DietaryTagsHaveDuplicates               bool
-	DietaryTagsContainVeganButNotVegetarian bool
-	DietaryTagsContainVeganButNotMilkFree   bool
-
-	OtherTagsHaveInvalidValues bool
-	OtherTagsHaveDuplicates    bool
-
-	PrepTimeNegative                         bool
-	PrepTimePositiveAndPrepInstructionsEmpty bool
-	CookTimeNotPositive                      bool
-
-	ServingsEmpty bool
-
-	NonFirstIngredientSectionHeadingEmpty bool
-	IngredientNameEmpty                   bool
-	IngredientSectionEmpty                bool
-	IngredientSectionsEmpty               bool
-
-	InstructionsEmpty bool
-}
-
-func (r RecipeValidationError) Error() string {
-	return "recipe validation failed"
-}
-
-func (s *RecipeService) CreateRecipe(ctx context.Context, input RecipeInput) (int, error) {
-	normalizeRecipeInput(&input.Recipe)
+func (s *RecipeService) CreateRecipe(
+	ctx context.Context,
+	user models.User,
+	input RecipeInput,
+) (int, error) {
+	normalizeRecipeData(&input.RecipeData)
 	imageFileExt, err := validateRecipeInput(input, true)
 	if err != nil {
 		return 0, err
 	}
-	id, err := s.db.CreateRecipe(ctx, &input.Recipe)
+	id, err := s.db.CreateRecipe(ctx, user.ID, &input.RecipeData)
 	if err != nil {
 		return 0, fmt.Errorf("database error: %w", err)
 	}
-	if err := ProcessAndSaveRecipeImage(id, input.Image, imageFileExt); err != nil {
+	if err := ProcessAndSaveRecipeImage(
+		id,
+		input.Image,
+		imageFileExt,
+	); err != nil {
 		s.db.DeleteRecipeByID(ctx, id)
 		return 0, fmt.Errorf("saving image: %w", err)
 	}
@@ -90,8 +63,13 @@ func (s *RecipeService) CreateRecipe(ctx context.Context, input RecipeInput) (in
 // UpdateRecipe updates a recipe. Only the owner or an admin may update a
 // recipe.
 // Returns ErrNotFound, ErrForbidden, or a RecipeValidationError on failure.
-func (s *RecipeService) UpdateRecipe(ctx context.Context, user models.User, recipeID int, input RecipeInput) error {
-	normalizeRecipeInput(&input.Recipe)
+func (s *RecipeService) UpdateRecipe(
+	ctx context.Context,
+	user models.User,
+	recipeID int,
+	input RecipeInput,
+) error {
+	normalizeRecipeData(&input.RecipeData)
 	existingRecipe, err := s.db.GetRecipeByID(ctx, recipeID)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrNotFound) {
@@ -107,12 +85,15 @@ func (s *RecipeService) UpdateRecipe(ctx context.Context, user models.User, reci
 		return err
 	}
 	if input.Image != nil {
-		if err := ProcessAndSaveRecipeImage(recipeID, input.Image, imageFileExt); err != nil {
+		if err := ProcessAndSaveRecipeImage(
+			recipeID,
+			input.Image,
+			imageFileExt,
+		); err != nil {
 			return fmt.Errorf("saving image: %w", err)
 		}
 	}
-	input.Recipe.ID = recipeID
-	if err = s.db.UpdateRecipe(ctx, &input.Recipe); err != nil {
+	if err = s.db.UpdateRecipe(ctx, recipeID, &input.RecipeData); err != nil {
 		return fmt.Errorf("updating recipe with id %d: %w", recipeID, err)
 	}
 	return nil
@@ -121,7 +102,12 @@ func (s *RecipeService) UpdateRecipe(ctx context.Context, user models.User, reci
 // UpdateOwner changes who owns a recipe. Only the owner or an admin may update a
 // recipe.
 // Can return ErrNotFound and ErrForbidden.
-func (s *RecipeService) UpdateOwner(ctx context.Context, user models.User, recipeID int, newOwnerID int) error {
+func (s *RecipeService) UpdateOwner(
+	ctx context.Context,
+	user models.User,
+	recipeID int,
+	newOwnerID int,
+) error {
 	existingRecipe, err := s.db.GetRecipeByID(ctx, recipeID)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrNotFound) {
@@ -133,7 +119,14 @@ func (s *RecipeService) UpdateOwner(ctx context.Context, user models.User, recip
 		return apperrors.ErrForbidden
 	}
 	if err = s.db.UpdateOwner(ctx, recipeID, newOwnerID); err != nil {
-		return fmt.Errorf("database: %w", err)
+		if errors.Is(err, apperrors.ErrNotFound) {
+			return err
+		}
+		if errors.Is(err, apperrors.ErrUserDoesNotExist) {
+			return err
+		}
+		return fmt.Errorf("updating owner: %w", err)
+
 	}
 	return nil
 }
@@ -206,11 +199,11 @@ func FormatDate(date time.Time) string {
 	return date.Format("2006-01-02")
 }
 
-func normalizeRecipeInput(recipeInput *models.Recipe) {
-	recipeInput.Title = strings.TrimSpace(recipeInput.Title)
-	recipeInput.Description = strings.TrimSpace(recipeInput.Description)
-	for i := range recipeInput.IngredientSections {
-		section := &recipeInput.IngredientSections[i]
+func normalizeRecipeData(data *models.RecipeData) {
+	data.Title = strings.TrimSpace(data.Title)
+	data.Description = strings.TrimSpace(data.Description)
+	for i := range data.IngredientSections {
+		section := &data.IngredientSections[i]
 		section.Heading = strings.TrimSpace(section.Heading)
 		for j := range section.Ingredients {
 			ingredient := &section.Ingredients[j]
@@ -218,12 +211,12 @@ func normalizeRecipeInput(recipeInput *models.Recipe) {
 			ingredient.Amount = strings.TrimSpace(ingredient.Amount)
 		}
 	}
-	recipeInput.Instructions = strings.TrimSpace(recipeInput.Instructions)
-	recipeInput.Servings = strings.TrimSpace(recipeInput.Servings)
-	recipeInput.PrepInstructions = strings.TrimSpace(recipeInput.PrepInstructions)
-	trimStringSlice(recipeInput.MealTypes)
-	trimStringSlice(recipeInput.DietaryTags)
-	trimStringSlice(recipeInput.OtherTags)
+	data.Instructions = strings.TrimSpace(data.Instructions)
+	data.Servings = strings.TrimSpace(data.Servings)
+	data.PrepInstructions = strings.TrimSpace(data.PrepInstructions)
+	trimStringSlice(data.MealTypes)
+	trimStringSlice(data.DietaryTags)
+	trimStringSlice(data.OtherTags)
 }
 
 func trimStringSlice(s []string) {
@@ -234,7 +227,7 @@ func trimStringSlice(s []string) {
 
 // validateRecipeInput validates the provided recipe input and returns the
 // image file extension if an image is present. If any fields are invalid, a
-// RecipeValidationError is returned describing all validation failures found.
+// RecipeValidationResult is returned describing all validation failures found.
 //
 // requireImage controls whether a missing image is treated as a validation
 // error, which should be true for create and false for update.
@@ -243,7 +236,7 @@ func trimStringSlice(s []string) {
 // The caller is responsible for closing input.Image if it is non-nil,
 // regardless of whether a validation error is returned.
 func validateRecipeInput(input RecipeInput, requireImage bool) (imageFileExt string, err error) {
-	var v RecipeValidationError
+	var v models.RecipeValidationError
 
 	// ----- Image -----
 
@@ -269,50 +262,50 @@ func validateRecipeInput(input RecipeInput, requireImage bool) (imageFileExt str
 
 	// ----- Title -----
 
-	if input.Recipe.Title == "" {
+	if input.RecipeData.Title == "" {
 		v.TitleEmpty = true
 	}
 
 	// ----- Tags -----
 
-	v.MealTypesHaveInvalidValues, v.MealTypesHaveDuplicates = ValidateRecipeTagList(input.Recipe.MealTypes, models.AllowedMealTypes)
-	v.MealTypesEmpty = len(input.Recipe.MealTypes) == 0
+	v.MealTypesHaveInvalidValues, v.MealTypesHaveDuplicates = ValidateRecipeTagList(input.RecipeData.MealTypes, models.AllowedMealTypes)
+	v.MealTypesEmpty = len(input.RecipeData.MealTypes) == 0
 
-	v.DietaryTagsHaveInvalidValues, v.DietaryTagsHaveDuplicates = ValidateRecipeTagList(input.Recipe.DietaryTags, models.AllowedDietaryTags)
-	if slices.Contains(input.Recipe.DietaryTags, models.TagVegan) {
-		if !slices.Contains(input.Recipe.DietaryTags, models.TagVegetarian) {
+	v.DietaryTagsHaveInvalidValues, v.DietaryTagsHaveDuplicates = ValidateRecipeTagList(input.RecipeData.DietaryTags, models.AllowedDietaryTags)
+	if slices.Contains(input.RecipeData.DietaryTags, models.TagVegan) {
+		if !slices.Contains(input.RecipeData.DietaryTags, models.TagVegetarian) {
 			v.DietaryTagsContainVeganButNotVegetarian = true
 		}
-		if !slices.Contains(input.Recipe.DietaryTags, models.TagMilkFree) {
+		if !slices.Contains(input.RecipeData.DietaryTags, models.TagMilkFree) {
 			v.DietaryTagsContainVeganButNotMilkFree = true
 		}
 	}
 
-	v.OtherTagsHaveInvalidValues, v.OtherTagsHaveDuplicates = ValidateRecipeTagList(input.Recipe.OtherTags, models.AllowedOtherTags)
+	v.OtherTagsHaveInvalidValues, v.OtherTagsHaveDuplicates = ValidateRecipeTagList(input.RecipeData.OtherTags, models.AllowedOtherTags)
 
 	// ----- Time -----
 
-	if input.Recipe.PrepTimeSeconds < 0 {
+	if input.RecipeData.PrepTimeSeconds < 0 {
 		v.PrepTimeNegative = true
-	} else if input.Recipe.PrepTimeSeconds > 0 && input.Recipe.PrepInstructions == "" {
+	} else if input.RecipeData.PrepTimeSeconds > 0 && input.RecipeData.PrepInstructions == "" {
 		v.PrepTimePositiveAndPrepInstructionsEmpty = true
 	}
-	if input.Recipe.CookTimeSeconds <= 0 {
+	if input.RecipeData.CookTimeSeconds <= 0 {
 		v.CookTimeNotPositive = true
 	}
 
 	// ----- Servings -----
 
-	if input.Recipe.Servings == "" {
+	if input.RecipeData.Servings == "" {
 		v.ServingsEmpty = true
 	}
 
 	// ----- Ingredients -----
 
-	if len(input.Recipe.IngredientSections) == 0 {
+	if len(input.RecipeData.IngredientSections) == 0 {
 		v.IngredientSectionsEmpty = true
 	} else {
-		for i, section := range input.Recipe.IngredientSections {
+		for i, section := range input.RecipeData.IngredientSections {
 			if i > 0 && section.Heading == "" {
 				v.NonFirstIngredientSectionHeadingEmpty = true
 			}
@@ -331,13 +324,13 @@ func validateRecipeInput(input RecipeInput, requireImage bool) (imageFileExt str
 
 	// ----- Instructions -----
 
-	if input.Recipe.Instructions == "" {
+	if input.RecipeData.Instructions == "" {
 		v.InstructionsEmpty = true
 	}
 
 	// ----- Done validating, returning -----
 
-	if v != (RecipeValidationError{}) {
+	if v.HasErrors() {
 		return imageFileExt, v
 	}
 
@@ -360,7 +353,10 @@ func ValidateRecipeTagList(tags []string, allowedTags []string) (hasInvalidValue
 func ProcessAndSaveRecipeImage(recipeId int, uploadedFile multipart.File, imageExt string) error {
 	uploadDir := filepath.Join("data", "uploads", "recipes")
 
-	pathForOriginalImage := filepath.Join(uploadDir, fmt.Sprintf("%d_original.%s", recipeId, imageExt))
+	pathForOriginalImage := filepath.Join(
+		uploadDir,
+		fmt.Sprintf("%d_original.%s", recipeId, imageExt),
+	)
 
 	err := saveFileToDisk(uploadedFile, pathForOriginalImage)
 	if err != nil {

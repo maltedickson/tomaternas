@@ -1,0 +1,94 @@
+package pages
+
+import "github.com/maltedickson/tomaternas/internal/views/layouts"
+import "github.com/maltedickson/tomaternas/internal/models"
+import "fmt"
+import "strings"
+import "github.com/maltedickson/tomaternas/internal/views/components"
+import "github.com/maltedickson/tomaternas/internal/views/components/icons"
+import "github.com/maltedickson/tomaternas/internal/views"
+
+templ HomeHead() {
+	<link rel="stylesheet" href="/static/css/home.css"/>
+}
+
+templ Home(recipes []models.RecipeOverview) {
+	@layouts.Base("Tomaternas", HomeHead()) {
+		<div class="hero">
+			<div>Välkommen till</div>
+			<h1>Tomaternas</h1>
+		</div>
+		<div class="recipe-grid">
+			for _, recipe := range recipes {
+				@recipeCard(recipe)
+			}
+		</div>
+	}
+}
+
+templ recipeCard(recipe models.RecipeOverview) {
+	<a href={ fmt.Sprintf("/recipes/%d", recipe.ID) } class="recipe-card">
+		<img
+			src={ views.RecipeImgSrc(recipe.ID, recipe.UpdatedAt, "thumb", 1) }
+			srcset={ imgSrcs(
+				recipe,
+				RecipeImgVariant{variant: "thumb", scale: 1},
+				RecipeImgVariant{variant: "thumb", scale: 2},
+			) }
+			alt={ recipe.Title }
+			class="recipe-card__img"
+		/>
+		<div class="recipe-card__content">
+			<div class="recipe-card__meta">
+				<div class="recipe-card__meta-left">
+					<div class="recipe-card__time">
+						@icons.Clock("")
+						<span class="recipe-card__meta-text">{ timeText(recipe) }</span>
+					</div>
+				</div>
+				<div class="recipe-card__stars-container">
+					@components.Stars(recipe.AvgRating)
+				</div>
+			</div>
+			<div class="recipe-card__title">
+				{ recipe.Title }
+				if recipe.IsVegetarian() {
+					@icons.Leaf("recipe-card__leaf")
+				}
+			</div>
+		</div>
+	</a>
+}
+
+type RecipeImgVariant struct {
+	variant string
+	scale   int
+}
+
+func imgSrcs(recipe models.RecipeOverview, variants ...RecipeImgVariant) string {
+	srcs := make([]string, 0, len(variants))
+	for _, v := range variants {
+		srcs = append(
+			srcs,
+			fmt.Sprintf(
+				"%s %dx",
+				views.RecipeImgSrc(
+					recipe.ID,
+					recipe.UpdatedAt,
+					v.variant,
+					v.scale,
+				),
+				v.scale,
+			),
+		)
+	}
+	return strings.Join(srcs, ", ")
+}
+
+func timeText(recipe models.RecipeOverview) string {
+	text := fmt.Sprintf("%dm", recipe.CookTimeSeconds/60)
+	if recipe.PrepTimeSeconds > 0 {
+		text = fmt.Sprintf("%s (+%dh)", text, recipe.PrepTimeSeconds/3600)
+	}
+	return text
+}

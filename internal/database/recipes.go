@@ -9,27 +9,33 @@ import (
 
 	"github.com/maltedickson/tomaternas/internal/apperrors"
 	"github.com/maltedickson/tomaternas/internal/models"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
-func (db *DB) CreateRecipe(ctx context.Context, recipe *models.Recipe) (int, error) {
+func (db *DB) CreateRecipe(
+	ctx context.Context,
+	ownerID int,
+	data *models.RecipeData,
+) (int, error) {
 	query := `
 		INSERT INTO recipes (title, description, ingredient_sections, instructions, servings, prep_time_seconds, prep_instructions, cook_time_seconds, meal_types, dietary_tags, other_tags, owner_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
-	ingredient_sections_string, err := json.Marshal(recipe.IngredientSections)
+	ingredient_sections_string, err := json.Marshal(data.IngredientSections)
 	if err != nil {
 		return 0, fmt.Errorf("marshaling ingredient sections: %w", err)
 	}
-	mealTypesString, err := json.Marshal(recipe.MealTypes)
+	mealTypesString, err := json.Marshal(data.MealTypes)
 	if err != nil {
 		return 0, fmt.Errorf("marshaling meal types: %w", err)
 	}
-	dietaryTagsString, err := json.Marshal(recipe.DietaryTags)
+	dietaryTagsString, err := json.Marshal(data.DietaryTags)
 	if err != nil {
 		return 0, fmt.Errorf("marshaling dietary tags: %w", err)
 	}
-	otherTagsString, err := json.Marshal(recipe.OtherTags)
+	otherTagsString, err := json.Marshal(data.OtherTags)
 	if err != nil {
 		return 0, fmt.Errorf("marshaling other tags: %w", err)
 	}
@@ -37,18 +43,18 @@ func (db *DB) CreateRecipe(ctx context.Context, recipe *models.Recipe) (int, err
 	result, err := db.ExecContext(
 		ctx,
 		query,
-		recipe.Title,
-		recipe.Description,
+		data.Title,
+		data.Description,
 		ingredient_sections_string,
-		recipe.Instructions,
-		recipe.Servings,
-		recipe.PrepTimeSeconds,
-		recipe.PrepInstructions,
-		recipe.CookTimeSeconds,
+		data.Instructions,
+		data.Servings,
+		data.PrepTimeSeconds,
+		data.PrepInstructions,
+		data.CookTimeSeconds,
 		mealTypesString,
 		dietaryTagsString,
 		otherTagsString,
-		recipe.OwnerID,
+		ownerID,
 	)
 	if err != nil {
 		return 0, fmt.Errorf("db inserting recipe: %w", err)
@@ -62,26 +68,30 @@ func (db *DB) CreateRecipe(ctx context.Context, recipe *models.Recipe) (int, err
 	return int(id), nil
 }
 
-func (db *DB) UpdateRecipe(ctx context.Context, recipe *models.Recipe) error {
+func (db *DB) UpdateRecipe(
+	ctx context.Context,
+	recipeID int,
+	data *models.RecipeData,
+) error {
 	query := `
 		UPDATE recipes
 		SET title = ?, description = ?, ingredient_sections = ?, instructions = ?, servings = ?, prep_time_seconds = ?, prep_instructions = ?, cook_time_seconds = ?, meal_types = ?, dietary_tags = ?, other_tags = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`
 
-	ingredientSectionsString, err := json.Marshal(recipe.IngredientSections)
+	ingredientSectionsString, err := json.Marshal(data.IngredientSections)
 	if err != nil {
 		return fmt.Errorf("unmarshaling ingredient sections: %w", err)
 	}
-	mealTypesString, err := json.Marshal(recipe.MealTypes)
+	mealTypesString, err := json.Marshal(data.MealTypes)
 	if err != nil {
 		return fmt.Errorf("unmarshaling meal types: %w", err)
 	}
-	dietaryTagsString, err := json.Marshal(recipe.DietaryTags)
+	dietaryTagsString, err := json.Marshal(data.DietaryTags)
 	if err != nil {
 		return fmt.Errorf("unmarshaling dietary tags: %w", err)
 	}
-	otherTagsString, err := json.Marshal(recipe.OtherTags)
+	otherTagsString, err := json.Marshal(data.OtherTags)
 	if err != nil {
 		return fmt.Errorf("unmarshaling other tags: %w", err)
 	}
@@ -89,39 +99,53 @@ func (db *DB) UpdateRecipe(ctx context.Context, recipe *models.Recipe) error {
 	_, err = db.ExecContext(
 		ctx,
 		query,
-		recipe.Title,
-		recipe.Description,
+		data.Title,
+		data.Description,
 		ingredientSectionsString,
-		recipe.Instructions,
-		recipe.Servings,
-		recipe.PrepTimeSeconds,
-		recipe.PrepInstructions,
-		recipe.CookTimeSeconds,
+		data.Instructions,
+		data.Servings,
+		data.PrepTimeSeconds,
+		data.PrepInstructions,
+		data.CookTimeSeconds,
 		mealTypesString,
 		dietaryTagsString,
 		otherTagsString,
-		recipe.ID,
+		recipeID,
 	)
 	if err != nil {
-		return fmt.Errorf("updating recipe %d: %w", recipe.ID, err)
+		return fmt.Errorf("updating recipe %d: %w", recipeID, err)
 	}
 	return nil
 }
 
+// UpdateOwner can return ErrNotFound if recipe does not exist, and
+// ErrUserDoesNotExist if the user specified by newOwnerID does not exist.
 func (db *DB) UpdateOwner(ctx context.Context, recipeID int, newOwnerID int) error {
 	query := `
 		UPDATE recipes
 		SET owner_id = ?
 		WHERE id = ?
 	`
-	_, err := db.ExecContext(
+	result, err := db.ExecContext(
 		ctx,
 		query,
 		newOwnerID,
 		recipeID,
 	)
 	if err != nil {
-		return fmt.Errorf("updating owner for recipe %d: %w", recipeID, err)
+		var sqliteErr *sqlite.Error
+		if errors.As(err, &sqliteErr) &&
+			sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY {
+			return apperrors.ErrUserDoesNotExist
+		}
+		return fmt.Errorf("db updating owner for recipe %d: %w", recipeID, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("db checking rows affected for recipe update: %w", err)
+	}
+	if rows == 0 {
+		return apperrors.ErrNotFound
 	}
 	return nil
 }
