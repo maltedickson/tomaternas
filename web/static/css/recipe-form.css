@@ -148,6 +148,8 @@
     background-color: transparent;
     font-family: var(--font-serif);
     font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--clr-text-muted);
 
     &:focus-visible {
         border-color: var(--clr-primary);
