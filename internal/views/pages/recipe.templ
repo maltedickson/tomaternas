@@ -26,7 +26,7 @@ templ RecipePage(
 ) {
 	@layouts.Base(recipe.Title, RecipePageHead()) {
 		<div class="wrapper grid">
-			@recipeHero(recipe, owner, reviews, canManage)
+			@recipeHero(recipe, owner, reviews, len(comments), canManage)
 			<div class="lg:span-2 ingredients">
 				<h2>Ingredienser</h2>
 				<div class="servings">({ recipe.Servings })</div>
@@ -183,6 +183,7 @@ templ recipeHero(
 	recipe models.Recipe,
 	owner models.User,
 	reviews []models.RecipeReviewItem,
+	commentCount int,
 	canManage bool,
 ) {
 	<div class="grid grid--tight-rows">
@@ -218,6 +219,10 @@ templ recipeHero(
 							<span>{ fmt.Sprintf("%.1f", avgRating) }</span>
 						}
 					</div>
+				</a>
+				<a href="#comments" class="meta__iconwtext">
+					@icons.Message("")
+					<span>{ commentCount }</span>
 				</a>
 				<div class="meta__iconwtext">
 					@icons.Clock("")
