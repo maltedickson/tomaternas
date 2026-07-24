@@ -114,13 +114,11 @@
 }
 
 .ingr-hidden-input {
-    opacity: 0;
     pointer-events: none;
-    width: 0;
-    height: 0;
     position: absolute;
     top: 100%;
     left: 0;
+    opacity: 0;
 }
 
 .ingr-sections {
@@ -160,10 +158,8 @@
     position: absolute;
     top: 100%;
     left: 0;
-    opacity: 0;
     pointer-events: none;
-    width: 0;
-    height: 0;
+    opacity: 0;
 }
 
 .ingr-section__ingrs {
