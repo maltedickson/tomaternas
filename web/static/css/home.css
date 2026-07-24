@@ -9,7 +9,7 @@
 }
 
 .hero__logo {
-    max-width: 100%;
+    max-width: calc(100% - 2 * var(--space-8));
     width: 24rem;
     margin-top: var(--space-2);
 }
