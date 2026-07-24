@@ -271,7 +271,7 @@ textarea.input {
         "overflow overflow";
     align-items: center;
     margin-top: var(--space-4);
-    margin-bottom: var(--space-16);
+    margin-bottom: var(--space-12);
     padding-inline: var(--padding-inline-page);
     gap: var(--space-2);
 }
