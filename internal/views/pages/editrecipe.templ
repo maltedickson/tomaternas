@@ -6,7 +6,7 @@ import "github.com/maltedickson/tomaternas/internal/views/components"
 import "strconv"
 
 templ EditRecipe(recipeID int, formModel components.RecipeFormModel) {
-	@layouts.Base("Redigera recept", templ.NopComponent) {
+	@layouts.Base("Redigera recept", components.RecipeFormHead()) {
 		<div class="wrapper grid">
 			<h1>Redigera recept</h1>
 			@components.RecipeForm(

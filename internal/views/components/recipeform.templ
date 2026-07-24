@@ -22,11 +22,17 @@ type RecipeFormOptions struct {
 	SubmitButtonText string
 }
 
+templ RecipeFormHead() {
+	<link rel="stylesheet" href="/static/css/recipe-form.css"/>
+	<script src="/static/js/recipe-form.js" defer></script>
+	<link rel="stylesheet" href="/static/css/dragndrop.css"/>
+	<script src="/static/js/dragndrop.js" defer></script>
+}
+
 templ RecipeForm(
 	m RecipeFormModel,
 	options RecipeFormOptions,
 ) {
-	<link rel="stylesheet" href="/static/css/recipe-form.css"/>
 	<form
 		method="POST"
 		action={ options.Action }
@@ -305,7 +311,7 @@ templ RecipeForm(
 			@Ingredient(models.Ingredient{})
 		</template>
 		<input type="hidden" name="ingredients"/>
-		<div class="ingr-sections">
+		<div data-dragndrop-list="ingr-sections" class="ingr-sections">
 			for _, section := range m.IngredientSections {
 				@IngredientSection(section)
 			}
@@ -408,15 +414,14 @@ templ RecipeForm(
 			</button>
 		</div>
 	</form>
-	<script src="/static/js/recipe-form.js"></script>
 }
 
 templ IngredientSection(section models.IngredientSection) {
-	<div class="ingr-section">
+	<div data-dragndrop-item="ingr-sections" class="ingr-section">
 		<div class="ingr-section__heading">
 			<button
 				type="button"
-				onpointerdown="onSectionGripDown(event, this)"
+				data-dragndrop-grip="ingr-sections"
 				class="ingr-section__grip btn btn--subtle"
 			>
 				@icons.GripVertical("")
@@ -436,7 +441,7 @@ templ IngredientSection(section models.IngredientSection) {
 				@icons.Trash("")
 			</button>
 		</div>
-		<div class="ingr-section__ingrs">
+		<div data-dragndrop-list="ingrs" class="ingr-section__ingrs">
 			for _, ingredient := range section.Ingredients {
 				@Ingredient(ingredient)
 			}
@@ -475,10 +480,10 @@ templ IngredientSection(section models.IngredientSection) {
 }
 
 templ Ingredient(ingredient models.Ingredient) {
-	<div class="ingr">
+	<div data-dragndrop-item="ingrs" class="ingr">
 		<button
 			type="button"
-			onpointerdown="onIngredientGripDown(event, this)"
+			data-dragndrop-grip="ingrs"
 			class="ingr__grip"
 		>
 			@icons.GripVertical("")

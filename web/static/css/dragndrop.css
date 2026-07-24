@@ -1,0 +1,30 @@
+body:has(.dragndrop-dragging),
+body:has(.dragndrop-dragging) * {
+    cursor: grabbing !important;
+}
+
+body:has(.dragndrop-dragging) button,
+body:has(.dragndrop-dragging) input,
+body:has(.dragndrop-dragging) a,
+body:has(.dragndrop-dragging) textarea,
+body:has(.dragndrop-dragging) select {
+    pointer-events: none;
+}
+
+[data-dragndrop-grip] {
+    touch-action: none;
+}
+
+.dragndrop-placeholder {
+    border: 2px dashed var(--clr-primary);
+    border-radius: var(--radius-sm);
+}
+
+.dragndrop-dragging {
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
+    outline: 1px solid var(--clr-line-strong);
+    background-color: var(--clr-bg-surface);
+    border-radius: var(--radius-sm);
+}
