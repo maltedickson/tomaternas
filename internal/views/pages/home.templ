@@ -16,7 +16,7 @@ templ Home(recipes []models.RecipeOverview) {
 	@layouts.Base("Tomaternas", HomeHead()) {
 		<div class="hero">
 			<div>Välkommen till</div>
-			<h1>Tomaternas</h1>
+			<img src="/static/img/tomaternas_logo.svg" alt="" class="hero__logo"/>
 		</div>
 		<div class="recipe-grid">
 			for _, recipe := range recipes {

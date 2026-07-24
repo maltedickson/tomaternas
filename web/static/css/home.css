@@ -4,6 +4,14 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
+    font-size: var(--text-lg);
+    color: var(--clr-primary);
+}
+
+.hero__logo {
+    max-width: 100%;
+    width: 24rem;
+    margin-top: var(--space-2);
 }
 
 .recipe-grid {

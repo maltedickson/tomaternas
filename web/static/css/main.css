@@ -1,12 +1,12 @@
 @font-face {
-    font-family: Lora;
-    src: url("/static/fonts/Lora-VariableFont_wght.ttf");
+    font-family: Newsreader;
+    src: url("/static/fonts/Newsreader-VariableFont_opsz,wght.ttf");
 }
 
 @font-face {
-    font-family: Lora;
+    font-family: Newsreader;
     font-style: italic;
-    src: url("/static/fonts/Lora-Italic-VariableFont_wght.ttf");
+    src: url("/static/fonts/Newsreader-Italic-VariableFont_opsz,wght.ttf");
 }
 
 @font-face {
@@ -40,7 +40,7 @@
     --clr-line: hsl(28 22% 84%);
     --clr-line-strong: hsl(26 18% 70%);
 
-    --font-serif: Lora, serif;
+    --font-serif: Newsreader, serif;
     --font-sans: Raleway, sans-serif;
     --font-mono: monospace;
 
@@ -111,7 +111,6 @@ img {
 body {
     font-family: sans-serif;
     line-height: 1.5;
-    font-weight: 450;
 
     font-family: var(--font-sans);
 
@@ -120,6 +119,14 @@ body {
 
     padding-bottom: var(--space-8);
     accent-color: var(--clr-primary);
+
+    font-variant-numeric: lining-nums;
+    -moz-font-feature-settings: "lnum" 1;
+    -moz-font-feature-settings: "lnum=1";
+    -ms-font-feature-settings: "lnum" 1;
+    -o-font-feature-settings: "lnum" 1;
+    -webkit-font-feature-settings: "lnum" 1;
+    font-feature-settings: "lnum" 1;
 }
 
 ::placeholder {
@@ -136,12 +143,12 @@ h6 {
     font: inherit;
     font-family: var(--font-serif);
     color: var(--clr-text-em);
-    font-weight: 600;
+    font-weight: 300;
 }
 
 h1 {
     font-size: var(--text-2xl);
-    letter-spacing: -0.04em;
+    letter-spacing: -0.02em;
     line-height: 1;
 }
 
@@ -153,6 +160,8 @@ h2 {
 h3 {
     font-size: var(--text-lg);
     line-height: 1.25;
+    font-weight: 600;
+    color: var(--clr-text-muted);
 }
 
 *+p,
