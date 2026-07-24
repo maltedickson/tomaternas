@@ -47,6 +47,8 @@ templ RecipeForm(
 			placeholder="Vad vill du kalla receptet?"
 			value={ m.Title }
 			required
+			pattern=".*\S.*"
+			title="Måste innehålla minst ett synligt tecken"
 			class="input"
 		/>
 		if m.Errors.TitleEmpty {
@@ -58,6 +60,10 @@ templ RecipeForm(
 			<h2>Foto</h2>
 			<label
 				for="input-img"
+				ondragenter="onDraggingImgLabel(event)"
+				ondragover="onDraggingImgLabel(event)"
+				ondragleave="onStopDraggingImgLabel(event)"
+				ondrop="onImgLabelDrop(event)"
 				class="img-upload__label"
 			>
 				<input
@@ -66,6 +72,7 @@ templ RecipeForm(
 					accept="image/png, image/jpeg"
 					id="input-img"
 					required?={ m.ImgSrc == "" }
+					oninput="onImgInput()"
 					class="img-upload__input"
 				/>
 				<div class="img-upload__placeholder">
@@ -120,6 +127,7 @@ templ RecipeForm(
 				max="120"
 				step="5"
 				value={ m.CookTimeSeconds / 60 }
+				oninput="validateCookTime()"
 				class="time-slider__input slider"
 			/>
 		</div>
@@ -132,6 +140,7 @@ templ RecipeForm(
 			type="number"
 			name="prep-time"
 			min="0"
+			step="1"
 			value={ m.PrepTimeSeconds / 3600 }
 			oninput="showOrHidePrepInstructions()"
 			class="input"
@@ -145,6 +154,10 @@ templ RecipeForm(
 				name="prep-instructions"
 				placeholder="Vad ska göras? Till exempel &quot;Tina räkorna.&quot;"
 				rows="3"
+				required
+				pattern=".*\S.*"
+				title="Måste innehålla minst ett synligt tecken"
+				disabled?={ m.PrepTimeSeconds == 0 }
 				class="input"
 			>
 				{ m.PrepInstructions }
@@ -165,6 +178,7 @@ templ RecipeForm(
 								name="meal-types[]"
 								value={ tag }
 								checked?={ slices.Contains(m.MealTypes, tag) }
+								oninput="validateMealTypeTags()"
 							/>
 							{ tag }
 						</label>
@@ -190,6 +204,7 @@ templ RecipeForm(
 								name="diets[]"
 								value={ tag }
 								checked?={ slices.Contains(m.DietaryTags, tag) }
+								oninput="onDietaryTagInput(this)"
 							/>
 							{ tag }
 						</label>
@@ -261,6 +276,7 @@ templ RecipeForm(
 						id={ "servings-" + strconv.Itoa(value) }
 						checked?={ servings == m.Servings }
 						value={ servings }
+						oninput="onServingsRadioBtnInput()"
 						class="servings__radio"
 					/>
 					<label
@@ -279,6 +295,7 @@ templ RecipeForm(
                     }) }
 					value=""
 					onkeydown="customServingsBtnKeydown(event)"
+					oninput="onServingsRadioBtnInput()"
 					class="servings__radio"
 				/>
 				<label
@@ -299,18 +316,27 @@ templ RecipeForm(
 					if !isPredefined {
 						value={ m.Servings }
 					}
+					required
 					class="servings__custom-input input"
 				/>
 			</div>
 		</div>
-		<h2>Ingredienser</h2>
+		<div class="ingr-heading-container">
+			<h2>Ingredienser</h2>
+			<input
+				type="text"
+				tabindex="-1"
+				aria-hidden="true"
+				class="ingr-hidden-input"
+			/>
+		</div>
+		<input type="hidden" name="ingredients"/>
 		<template id="template-ingr-section">
 			@IngredientSection(models.IngredientSection{})
 		</template>
 		<template id="template-ingr">
 			@Ingredient(models.Ingredient{})
 		</template>
-		<input type="hidden" name="ingredients"/>
 		<div data-dragndrop-list="ingr-sections" class="ingr-sections">
 			for _, section := range m.IngredientSections {
 				@IngredientSection(section)
@@ -397,6 +423,9 @@ templ RecipeForm(
 				required
 				id="input-instructions"
 				rows="10"
+				required
+				pattern=".*\S.*"
+				title="Måste innehålla minst ett synligt tecken"
 				class="input"
 			>
 				{ m.Instructions }
@@ -431,6 +460,7 @@ templ IngredientSection(section models.IngredientSection) {
 				placeholder="Rubrik"
 				value={ section.Heading }
 				onkeydown="onIngrHeadingKeydown(event, this)"
+				oninput="validateIngrs()"
 				class="ingr-section__heading-input input"
 			/>
 			<button
@@ -440,6 +470,12 @@ templ IngredientSection(section models.IngredientSection) {
 			>
 				@icons.Trash("")
 			</button>
+			<input
+				type="text"
+				tabindex="-1"
+				aria-hidden="true"
+				class="ingr-section__ingr-hidden-input"
+			/>
 		</div>
 		<div data-dragndrop-list="ingrs" class="ingr-section__ingrs">
 			for _, ingredient := range section.Ingredients {

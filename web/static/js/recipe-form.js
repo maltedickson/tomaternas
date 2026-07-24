@@ -10,6 +10,8 @@ const TAG_MILK_FREE = "Mjölkfri";
     Variables
 ============================================================================= */
 
+let isSubmittingForm = false;
+
 let selectedImgBlobUrl = null;
 
 let hasVeganBeenChecked = false;
@@ -29,6 +31,9 @@ setup();
 ============================================================================= */
 
 window.addEventListener("beforeunload", (e) => {
+    if (isSubmittingForm) {
+        return;
+    }
     e.preventDefault();
     e.returnValue = true;
 });
@@ -69,18 +74,80 @@ document.addEventListener("submit", (e) => {
         ingrSections.push({ Heading: heading, Ingredients: ingredients });
     });
 
-    e.detail.parameters["ingredients"] = JSON.stringify(ingrSections);
+    const ingrInput = getIngrInput();
+    ingrInput.value = JSON.stringify(ingrSections);
+
+    validateForm();
+
+    const form = getForm();
+
+    if (!form.checkValidity()) {
+        e.preventDefault();
+        form.reportValidity();
+    }
+
+    isSubmittingForm = true;
 });
 
 /* =============================================================================
     Validation functions
 ============================================================================= */
 
+function validateForm() {
+    validateCookTime();
+    validateMealTypeTags();
+    validateIngrs();
+}
+
 function validateCookTime() {
     const input = getCookTimeInput();
-    if (input.value <= 0) {
+    const isValid = input.value > 0;
+    if (isValid) {
+        input.setCustomValidity("");
+    } else {
         input.setCustomValidity("Måste vara större än 0.");
-        htmx.find("#form-recipe").reportValidity();
+    }
+}
+
+function validateMealTypeTags() {
+    const checkboxes = getMealTypeTags();
+    const isAnyChecked = checkboxes.some(checkbox => checkbox.checked)
+    const isValid = isAnyChecked;
+    const first = checkboxes[0];
+    if (isValid) {
+        first.setCustomValidity("");
+    } else {
+        first.setCustomValidity("Receptet måste ha minst en måltidstyp");
+    }
+}
+
+function validateIngrs() {
+    const sections = getIngrSections();
+    const ingrHiddenInput = getIngrHiddenInput();
+    if (sections.length > 0) {
+        ingrHiddenInput.setCustomValidity("");
+    } else {
+        ingrHiddenInput.setCustomValidity("Receptet måste ha minst en ingrediens")
+    }
+    for (let i = 0; i < sections.length; i++) {
+        const section = sections[i];
+        const headingInput = getHeadingInputInIngrSection(section)
+        if (i == 0 || headingInput.value.trim().length > 0) {
+            headingInput.setCustomValidity("");
+        } else {
+            headingInput.setCustomValidity(
+                "Alla förutom den första sektionen måste ha en rubrik"
+            );
+        }
+        const ingrHiddenInput = getIngrHiddenInputInSection(section);
+        const ingrs = getIngrsInSection(section);
+        if (ingrs.length > 0) {
+            ingrHiddenInput.setCustomValidity("");
+        } else {
+            ingrHiddenInput.setCustomValidity(
+                "Varje ingredienssektion måste ha minst en ingrediens"
+            );
+        }
     }
 }
 
@@ -91,6 +158,14 @@ function validateCookTime() {
 function setup() {
     showOrHidePrepInstructions();
     updateDietaryTagsBasedOnVeganState();
+    new MutationObserver(validateIngrs).observe(
+        getIngrSectionsContainer(),
+        {
+            childList: true,
+            subtree: true,
+            characterData: true,
+        },
+    );
 }
 
 /* ---- Img upload ---------------------------------------------------------- */
@@ -166,7 +241,6 @@ function onImgLabelDrop(e) {
 function showOrHidePrepInstructions() {
     const shouldIncludeInstructions = getPrepTimeInput().value != 0;
     getPrepInstructionsContainer().hidden = !shouldIncludeInstructions;
-    getPrepInstructionsInput().required = shouldIncludeInstructions;
 }
 
 /* ---- Dietary tags -------------------------------------------------------- */
@@ -363,6 +437,7 @@ function onIngrEditInput() {
     btnSaveEditIngr.disabled = !isValid;
 }
 
+
 /* =============================================================================
     Functions for getting elements
 ============================================================================= */
@@ -404,6 +479,12 @@ function getPrepInstructionsContainer() {
     return document.getElementById("prep-instructions-container");
 }
 
+/* ---- Meal type tags ------------------------------------------------------ */
+
+function getMealTypeTags() {
+    return Array.from(document.querySelectorAll(`[name="meal-types[]"]`));
+}
+
 /* ---- Dietary tags -------------------------------------------------------- */
 
 function getCheckboxVegan() {
@@ -430,9 +511,36 @@ function getCustomServingsInput() {
 
 /* ---- Ingredients --------------------------------------------------------- */
 
-function getIngrSections() {
-    return document.querySelectorAll(".ingr-section");
+function getIngrInput() {
+    return document.querySelector(`[name="ingredients"]`);
 }
+
+function getIngrHiddenInput() {
+    return document.querySelector(`.ingr-hidden-input`);
+}
+
+function getIngrSectionsContainer() {
+    return document.querySelector(`.ingr-sections`);
+}
+
+function getIngrSections() {
+    return Array.from(document.querySelectorAll(".ingr-section"));
+}
+
+function getHeadingInputInIngrSection(section) {
+    return section.querySelector(".ingr-section__heading-input");
+}
+
+function getIngrHiddenInputInSection(section) {
+    return section.querySelector(".ingr-section__ingr-hidden-input");
+}
+
+function getIngrNameElsInSection(section) {
+    return Array.from(
+        section.querySelectorAll(`[data-name]`)
+    );
+}
+
 function getIngrsInSection(ingrSection) {
     return ingrSection.querySelectorAll(".ingr");
 }
