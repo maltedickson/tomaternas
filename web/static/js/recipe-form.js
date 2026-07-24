@@ -403,20 +403,20 @@ function showEditIngrModal(editButton) {
     ingrBeingEdited = editButton.closest(".ingr");
     const name = ingrBeingEdited.querySelector("[data-name]").innerText;
     const amount = ingrBeingEdited.querySelector("[data-amount]").innerText;
-    inputEditIngrName.value = name;
-    inputEditIngrAmount.value = amount;
+    getEditIngrNameInput().value = name;
+    getEditIngrAmountInput().value = amount;
     onIngrEditInput();
-    modalEditIngr.showModal();
+    getEditIngrModal().showModal();
 }
 
 function saveIngrEdit() {
-    const name = inputEditIngrName.value;
-    const amount = inputEditIngrAmount.value;
+    const name = getEditIngrNameInput().value;
+    const amount = getEditIngrAmountInput().value;
     const nameEl = ingrBeingEdited.querySelector("[data-name]");
     const amountEl = ingrBeingEdited.querySelector("[data-amount]");
     nameEl.innerText = name;
     amountEl.innerText = amount;
-    modalEditIngr.close();
+    getEditIngrModal().close();
 }
 
 function onIngrEditInputKeydown(e, input) {
@@ -432,9 +432,9 @@ function onIngrEditInputKeydown(e, input) {
 }
 
 function onIngrEditInput() {
-    const name = inputEditIngrName.value.trim();
+    const name = getEditIngrNameInput().value.trim();
     const isValid = name != "";
-    btnSaveEditIngr.disabled = !isValid;
+    getSaveEditIngrBtn().disabled = !isValid;
 }
 
 
@@ -547,4 +547,18 @@ function getIngrsInSection(ingrSection) {
 
 function getRemoveIngrSectionModal() {
     return document.getElementById("modal-remove-ingr-section");
+}
+
+function getEditIngrNameInput() {
+    return document.getElementById("input-edit-ingr-name");
+}
+function getEditIngrAmountInput() {
+    return document.getElementById("input-edit-ingr-amount");
+}
+
+function getEditIngrModal() {
+    return document.getElementById("modal-edit-ingr");
+}
+function getSaveEditIngrBtn() {
+    return document.getElementById("btn-save-edit-ingr");
 }
