@@ -1,11 +1,11 @@
 .hero {
-    margin-block: var(--space-16);
-    display: flex;
+    margin-bottom: var(--space-24);
     flex-direction: column;
     align-items: center;
     text-align: center;
     font-size: var(--text-lg);
     color: var(--clr-primary);
+    display: none;
 }
 
 .hero__logo {
@@ -23,7 +23,8 @@
     --row-gap: calc(var(--col-gap) * 1.5);
     column-gap: var(--col-gap);
     row-gap: var(--row-gap);
-    padding: var(--padding-inline-page);
+    padding-inline: var(--padding-inline-page);
+    margin-top: var(--padding-inline-page);
 }
 
 .recipe-card {
@@ -110,5 +111,11 @@
     .recipe-grid {
         --min-col-width: 14rem;
         --col-gap: var(--space-8);
+    }
+}
+
+@media (min-width: 1024px) {
+    .hero {
+        display: flex;
     }
 }
