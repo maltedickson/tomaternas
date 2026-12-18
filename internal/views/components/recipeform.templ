@@ -293,7 +293,7 @@ templ RecipeForm(
 					checked?={ !slices.ContainsFunc(predefined, func(v int) bool {
                         return m.Servings == fmt.Sprintf("%d port", v)
                     }) }
-					value=""
+					value="custom"
 					onkeydown="customServingsBtnKeydown(event)"
 					oninput="onServingsRadioBtnInput()"
 					class="servings__radio"

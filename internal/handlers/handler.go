@@ -946,8 +946,9 @@ func (h *Handler) parseRecipeForm(r *http.Request) (*RecipeFormData, error) {
 	servings := r.FormValue("servings")
 	if servings == "custom" {
 		result.Servings = r.FormValue("custom-servings")
+	} else {
+		result.Servings = servings
 	}
-	result.Servings = servings
 	result.Instructions = r.FormValue("instructions")
 	result.Description = r.FormValue("description")
 	result.MealTypes = r.Form["meal-types[]"]
